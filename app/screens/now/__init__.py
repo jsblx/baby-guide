@@ -1,15 +1,96 @@
-"""The Now screen (placeholder)."""
+"""The Now screen: what to expect at the baby's age, what is next, how to help."""
 
-from app.web import Screen
+from app.content import AREAS
+from app.screens.milestones import (
+    age_state,
+    age_text,
+    born_months,
+    item_link,
+    load_ticks,
+    sample_label,
+    source_line,
+)
+from app.web import Screen, join
 
 SCREEN = Screen(title="Now", order=10)
+
+# The rest of a longer list folds away under "Show more".
+SHOWN_EXPECTED = 5
+SHOWN_IDEAS = 3
+COMING_UP = 3
 
 
 @SCREEN.get()
 def show(request):
     profile = request.profile()
     age = profile.age()
+    months = born_months(profile)
     return request.page(
         name=profile.name or "Your baby",
         age=age.text if age else "Add a birth date or due date to see the age.",
+        guide=SCREEN.fragment("ask.html") if months is None else _guide(request, months),
+    )
+
+
+def _guide(request, months):
+    ticks = load_ticks(request.db)
+    milestones = request.content.milestones
+    expected = [item for item in milestones if age_state(item.age, months) == "now"]
+    # Content is sorted by age, so the first ones are the next ones.
+    ahead = [
+        item
+        for item in milestones
+        if age_state(item.age, months) == "ahead" and item.id not in ticks
+    ]
+    ideas = [item for item in request.content.activities if item.age.includes(months)]
+    return SCREEN.fragment(
+        "guide.html",
+        expected=_list(
+            [_milestone(item, item.id in ticks) for item in expected],
+            SHOWN_EXPECTED,
+            "No milestones are listed for exactly this age.",
+        ),
+        ahead=_list(
+            [_milestone(item, False) for item in ahead[:COMING_UP]],
+            COMING_UP,
+            "Nothing further is listed yet.",
+        ),
+        ideas=_list(
+            [_idea(item) for item in ideas],
+            SHOWN_IDEAS,
+            "No ideas are listed for exactly this age.",
+        ),
+    )
+
+
+def _list(rows, shown, empty):
+    if not rows:
+        return SCREEN.fragment("empty.html", text=empty)
+    more = ""
+    if len(rows) > shown:
+        more = SCREEN.fragment("more.html", count=len(rows) - shown, rows=join(rows[shown:]))
+    return SCREEN.fragment("list.html", rows=join(rows[:shown]), more=more)
+
+
+def _milestone(item, done):
+    return SCREEN.fragment(
+        "milestone.html",
+        link=item_link(item),
+        title=item.title,
+        label=sample_label(item),
+        done="Done · " if done else "",
+        area=AREAS[item.area],
+        ages=age_text(item.age),
+        source=source_line(item.source),
+    )
+
+
+def _idea(item):
+    return SCREEN.fragment(
+        "idea.html",
+        title=item.title,
+        label="Sample, not medical advice" if item.sample else "",
+        description=item.description,
+        steps=join(SCREEN.fragment("step.html", text=step) for step in item.steps),
+        source=source_line(item.source),
     )
