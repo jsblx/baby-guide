@@ -1,0 +1,2 @@
+/* Styles for the Milestones screen only. */
+.badge:empty { display: none; }
