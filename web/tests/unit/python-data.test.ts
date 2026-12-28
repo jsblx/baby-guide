@@ -85,6 +85,32 @@ test('the Python app can open a data folder that was made here', async () => {
   expect(python(SHOW, dataDir)).toContain('Made here')
 })
 
+const DELETE = `
+import sys
+from app.application import App
+form = {"Content-Type": "application/x-www-form-urlencoded"}
+answer = App(sys.argv[1]).handle("POST", "/memories/1/delete", "", form, b"confirm=yes")
+assert answer.status == 303, answer.status
+`
+
+test('a memory that the Python app deletes takes along the photos added here', async () => {
+  const dataDir = path.join(tempFolder(), 'data')
+  python(FILL, dataDir)
+  const { app, context } = await openApp(dataDir)
+  const form = new FormData()
+  for (const [name, value] of [['title', 'With a photo'], ['happenedOn', '2026-12-01'], ['note', ''], ['milestoneId', '']] as const) {
+    form.append(name, value)
+  }
+  form.append('photos', new File([new Uint8Array([0xff, 0xd8, 0xff])], 'photo.jpg'))
+  const saved = await app.request('http://localhost/api/memories/1', { method: 'PUT', headers: { Host: 'localhost' }, body: form })
+  expect(saved.status).toBe(200)
+  const count = () => context.db.prepare('SELECT count(*) AS n FROM memories_photo').get()!.n
+  expect(count()).toBe(1)
+  expect(python(SHOW, dataDir)).toContain('With a photo')
+  python(DELETE, dataDir)
+  expect(count()).toBe(0)
+})
+
 test('what both apps have uses the same migrations, under the same names', () => {
   const compare = (python: string, here: string) => {
     if (!existsSync(python)) return
