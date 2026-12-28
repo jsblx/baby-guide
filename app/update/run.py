@@ -41,6 +41,8 @@ def collect(site, fetcher, today, say):
         except ReadError as error:
             _say_new(page.url, error.new, say)
             raise ReadError(f"{page.url}: {error}") from error
+        except ValueError as error:  # for example a malformed link or redirect
+            raise ReadError(f"{page.url}: could not be read ({error})") from error
         _say_new(page.url, found.new, say)
         for name, words in found.left_out:
             say(f"Left out on {page.url}, under {name}, not saved: {words}")
@@ -112,7 +114,7 @@ def update(data_dir, sites=SITES, fetcher=None, today=None, say=print):
         try:
             data = collect(site, fetcher, today, say)
             save(data, target)
-        except (FetchError, ReadError, ContentError, OSError) as error:
+        except (FetchError, ReadError, ContentError, OSError, ValueError) as error:
             say(f"FAILED, {site.name}: {error}")
             if site == previous:
                 say(f"Kept the last good content, which is from {site.name}. Nothing was changed.")

@@ -310,6 +310,22 @@ class UpdateTest(unittest.TestCase):
         self.assertFalse(self.update(FakeWeb({ACTIVITIES_URL: renamed})))
         self.assert_said(f'Other > Spoon in a tin. Add it to app/update/sources.py as "{fingerprint("Other > Spoon in a tin")}"')
 
+    def test_a_malformed_link_or_redirect_is_a_plain_failure_that_keeps_the_content(self):
+        self.update()
+        good = self.target.read_bytes()
+        bad = "http://[not-an-address"
+        for name, answer in {
+            "video link": ACTIVITIES_PAGE.replace("https://example.org/v", bad),
+            "redirect": (302, {"Location": bad}, b""),
+        }.items():
+            with self.subTest(name):
+                self.assertFalse(self.update(FakeWeb({ACTIVITIES_URL: answer})))
+                self.assertEqual(good, self.target.read_bytes())
+                failed = [line for line in self.said if line.startswith("FAILED, Second source: ")]
+                self.assertEqual(1, len(failed), self.said)
+                self.assertIn(ACTIVITIES_URL, failed[0])
+                self.assert_said("Kept the last good content")
+
     def test_content_the_app_would_refuse_is_not_saved(self):
         self.update()
         good = self.target.read_bytes()
@@ -765,6 +781,79 @@ class CdcReaderTest(unittest.TestCase):
         }.items():
             with self.subTest(name), self.assertRaisesRegex(ReadError, "Made-up social milestones"):
                 self.under_social(more)
+
+    def test_what_is_skipped_under_a_milestone_heading_is_said(self):
+        for name, (more, left) in {
+            "aside": ("<aside><h2>Boxed</h2><p>Made-up aside.</p></aside>", ["Boxed Made-up aside."]),
+            "nav": ("<nav><ul><li>Made-up way on</li></ul></nav>", ["Made-up way on"]),
+            "figure and caption": (
+                '<figure><img src="x" alt="Made-up picture"><figcaption>Made-up caption</figcaption></figure>',
+                ["Made-up caption (picture: Made-up picture)"],
+            ),
+            "figure without words": ('<figure><img src="x"></figure>', ["(a <figure> with no text)"]),
+            "in a box": ("<div><aside>Made-up aside.</aside></div>", ["Made-up aside."]),
+            "inside a list": (
+                "<ul><li>clap</li><figure><figcaption>Made-up caption</figcaption></figure></ul>",
+                ["Made-up caption"],
+            ),
+        }.items():
+            with self.subTest(name):
+                titles, said = self.under_social(more)
+                self.assertEqual(left, said)
+                self.assertNotIn("Made-up caption", titles)
+
+    def test_what_is_skipped_below_a_milestone_heading_is_said(self):
+        aside = "<aside>Made-up aside.</aside>"
+        figure = (
+            '<figure><img src="x" alt="Made-up picture"><figcaption>Made-up caption</figcaption></figure>'
+        )
+        caption = "Made-up caption (picture: Made-up picture)"
+        for name, (more, below, words, new) in {
+            "smaller heading": (f"<h3>Extra</h3>{aside}", "Extra", "Made-up aside.", False),
+            "expander": (f"<details><summary>More</summary>{figure}</details>", "More", caption, False),
+            "two levels down": (f"<h3>Extra</h3><h4>Deeper</h4>{aside}", "Extra > Deeper", "Made-up aside.", False),
+            "beside ordinary text": (f"<h3>Extra</h3><p>Made-up words.</p>{aside}", "Extra", "Made-up aside.", True),
+            "nested below": (
+                "<h3>Extra</h3><p><figure><img></figure></p>", "Extra", "(a <figure> with no text)", False
+            ),
+        }.items():
+            with self.subTest(name):
+                text = CDC_PAGE.replace(self.SOCIAL, self.SOCIAL + more)
+                section = f"{self.SECTION} > {below}"
+                found = cdc_reader().read(text)
+                self.assertIn((section, words), found.left_out)
+                self.assertEqual(new, section in [name for name, _ in found.new])
+
+                parts = [shape(part) for part in ("Made-up social milestones", *below.split(" > "))]
+                found = cdc_reader(leave=picks(" > ".join(parts))).read(text)
+                self.assertNotIn(section, [name for name, _ in found.left_out + found.new])
+
+    def test_what_is_skipped_inside_another_element_or_a_list_entry_is_said(self):
+        picture = '<figure><img src="x" alt="Made-up picture"></figure>'
+        seen = "(picture: Made-up picture)"
+        captioned = "<figure><figcaption>Made-up caption</figcaption></figure>"
+        hum = "Your baby will hum."
+        for name, (more, titles, left) in {
+            "in a link": (f"<a href='/x'>{picture}</a>", [], [seen]),
+            "in a paragraph without text": ("<p><figure><img></figure></p>", [], ["(a <figure> with no text)"]),
+            "caption in a paragraph": (f"<p>{captioned}</p>", [], ["Made-up caption"]),
+            "in a paragraph with text": (f"<p>{hum}{picture}</p>", [hum], [seen]),
+            "in a list entry": (f"<ul><li>clap{picture}</li></ul>", ["Clap"], [seen]),
+            "caption in a list entry": (f"<ul><li>clap{captioned}</li></ul>", ["Clap"], ["Made-up caption"]),
+            "deep in a list entry": (
+                "<ul><li><div><span>clap</span><aside>Made-up aside.</aside></div></li></ul>",
+                ["Clap"],
+                ["Made-up aside."],
+            ),
+            "a whole list entry": (f"<ul><li>{picture}</li><li>clap</li></ul>", ["Clap"], [seen]),
+        }.items():
+            with self.subTest(name):
+                self.assertEqual((["Made-up social", *titles], left), self.under_social(more))
+
+    def test_scripts_and_what_is_skipped_elsewhere_are_not_said(self):
+        self.assertEqual([], self.under_social("<script>var x;</script><style>p {}</style>")[1])
+        page = CDC_PAGE.replace("<h2>Elsewhere</h2>", "<h2>Elsewhere</h2><aside>Made-up aside.</aside>")
+        self.assertNotIn("Made-up aside.", [words for _, words in cdc_reader().read(page).left_out])
 
     def test_a_missing_part_is_an_error(self):
         for gone in ("cognitive milestones", CDC_TIPS):
