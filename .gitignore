@@ -11,3 +11,6 @@ preview-data/
 # Without a slash at the end: web/node_modules may be a link to a folder elsewhere.
 node_modules
 .DS_Store
+
+# Python writes these when it runs app.py.
+__pycache__/
