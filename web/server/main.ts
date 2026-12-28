@@ -1,6 +1,12 @@
-import { start } from './start.ts'
+import { isPreview } from './preview-settings.ts'
+import { HELP, start } from './start.ts'
 
-await start(process.argv.slice(2)).catch((error: unknown) => {
+const args = process.argv.slice(2)
+if (args.includes('--help') && !isPreview(process.env)) {
+  console.log(HELP)
+  process.exit()
+}
+await start(args).catch((error: unknown) => {
   console.error(error instanceof Error ? error.message : error)
   process.exit(1)
 })

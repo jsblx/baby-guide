@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs'
+import path from 'node:path'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
@@ -24,6 +26,13 @@ test('the bottom bar has the four screens in order and marks the current one', (
   ])
   expect(screen.getByRole('link', { current: 'page' }).textContent).toBe('Memories')
   expect(screen.getByRole('link', { name: 'Settings' }).getAttribute('href')).toBe('/settings')
+})
+
+// tests/test_shell.py: test_pages_are_set_up_for_phones_and_dark_mode (the viewport: tests/e2e/shell.spec.ts)
+test('the styles know dark mode and keep clear of the edges of a phone', () => {
+  const styles = readFileSync(path.resolve(import.meta.dirname, '../../app/styles/global.css'), 'utf8')
+  expect(styles).toContain('prefers-color-scheme: dark')
+  expect(styles).toMatch(/\.bottom-bar \{[^}]*safe-area-inset-bottom/)
 })
 
 test('sources are listed once, with name, address and date', () => {

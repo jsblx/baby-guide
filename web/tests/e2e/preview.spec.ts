@@ -8,6 +8,8 @@ import { addDays, today } from '../../shared/dates.ts'
 import type { ProfileAnswer } from '../../shared/profile.ts'
 import { CODE, complaints, expect, expectGoodLayout, test, web } from './running-app.ts'
 
+const FETCHING = 'Fetching milestones and ideas from official health sources'
+
 async function signIn(page: Page, origin: string) {
   // Opened by a link in a message, say.
   const answer = await page.goto(`${origin}/settings`)
@@ -34,8 +36,33 @@ test('the preview asks for its code, and never opens real data or the network', 
 
   expect(output()).toContain(`is running at http://127.0.0.1:${port}\n`)
   expect(output()).not.toContain(CODE)
+  // It answers while the sources are still being asked, and says so.
+  for (const screen of ['now', 'milestones', 'ideas']) {
+    await page.goto(`${origin}/${screen}`)
+    await expect(page.getByRole('status')).toContainText(FETCHING)
+  }
   expect(existsSync(path.join(folder, 'home/preview-data/app.db'))).toBe(true)
   expect(existsSync(real)).toBe(false)
+})
+
+test('milestones and ideas appear by themselves, and a source that failed is named', async ({ page, start }, info) => {
+  const { origin } = await start({ preview: true, script: path.join(import.meta.dirname, 'preview-with-stand-ins.ts') })
+  await signIn(page, origin)
+  const found = complaints(page)
+  const status = page.getByRole('status')
+  await expect(status).toContainText(FETCHING)
+  await page.screenshot({ path: info.outputPath('fetching.png'), fullPage: true })
+  // From here on no page is loaded again.
+  await expect(page.getByRole('heading', { name: 'Wave 6 months Wiggl' })).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByRole('heading', { name: 'Spoon in a tin' })).toBeVisible()
+  await expect(status).toHaveText(
+    'Could not fetch from: MedlinePlus, National Library of Medicine. Restart the preview to try again.',
+  )
+  await expectGoodLayout(page)
+  await page.screenshot({ path: info.outputPath('fetched.png'), fullPage: true })
+  await page.getByRole('link', { name: 'Milestones', exact: true }).tap()
+  await expect(page.getByText(/^3 done/)).toBeVisible()
+  expect(found).toEqual([])
 })
 
 test('every start has a made-up baby of six months, also over an older preview', async ({ start, folder }) => {

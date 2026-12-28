@@ -145,32 +145,46 @@ function ofSite(items: Items, site: Site): Items {
   return own
 }
 
+function join(...parts: Items[]): Items {
+  const all = noItems()
+  for (const kind of KINDS) all[kind] = parts.flatMap((part) => part[kind])
+  return all
+}
+
 const count = (items: Items) => KINDS.map((kind) => `${items[kind].length} ${kind}`).join(', ')
 
-interface Options {
+export interface UpdateOptions {
   sites?: Site[]
   fetcher?: Fetcher
   day?: string
   say?: Say
+  /**
+   * With it the file is also saved after every site, not only at the end, and then this is called;
+   * `ok` tells whether the site was refreshed.
+   */
+  report?: (site: Site, ok: boolean) => void
 }
 
 /** Refreshes the content. True if every site was refreshed. */
 export async function update(
   dataDir: string,
-  { sites = SITES, fetcher = new Fetcher(), day = today(), say = console.log }: Options = {},
+  { sites = SITES, fetcher = new Fetcher(), day = today(), say = console.log, report }: UpdateOptions = {},
 ): Promise<boolean> {
   mkdirSync(dataDir, { recursive: true, mode: 0o700 })
   const target = contentFile(dataDir)
   const previous = savedItems(target)
-  const combined = noItems()
+  let combined = noItems()
   let fresh = 0
-  for (const site of sites) {
+  for (const [index, site] of sites.entries()) {
+    let ok = false
     say(`Fetching from ${site.name} ...`)
     let items: Items
     try {
       items = await collect(site, fetcher, day, say)
       check(items, target)
+      if (report) check(join(combined, items, ...sites.slice(index + 1).map((later) => ofSite(previous, later))), target, true)
       fresh += 1
+      ok = true
       say(`Got ${count(items)} from ${site.name}.`)
     } catch (error) {
       say(`FAILED, ${site.name}: ${messageOf(error)}`)
@@ -178,7 +192,8 @@ export async function update(
       const kept = KINDS.some((kind) => items[kind].length)
       say(kept ? `Kept the last good content from ${site.name}.` : `There is no content from ${site.name} yet.`)
     }
-    for (const kind of KINDS) combined[kind].push(...items[kind])
+    combined = join(combined, items)
+    report?.(site, ok)
   }
 
   const nothing =
@@ -196,6 +211,6 @@ export async function update(
     return false
   }
   say(`Saved ${count(combined)} to ${target}`)
-  say('Restart the app to see them.')
+  if (!report) say('Restart the app to see them.')
   return fresh === sites.length
 }

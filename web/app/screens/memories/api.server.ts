@@ -9,14 +9,13 @@ const FIELDS = ['title', 'happenedOn', 'note', 'milestoneId'] as const
 const GONE = 'That memory no longer exists'
 const INCOMPLETE = 'The form arrived incomplete. Please try again.'
 
-/** Title, days ago, note, and whether to link a milestone. */
+/** Title, days ago, note, and whether a milestone is linked to it once there is one. */
 const EXAMPLES = [
   ['First smile', 110, 'Made-up example: a big smile during the morning nappy change.', false],
   ['First trip to the park', 75, 'Made-up example: slept through nearly all of it.', false],
   ['A proud moment', 40, 'Made-up example: a memory linked to a milestone.', true],
   ['First giggle', 12, 'Made-up example: the dog sneezed, and that was very funny.', false],
 ] as const
-const EXAMPLE_MONTHS = 5 // the age of the preview's baby
 
 interface Photo {
   type: string
@@ -160,11 +159,18 @@ export default {
     })
   },
 
-  addExamples({ db, content, today }) {
+  addExamples({ db, today }) {
     if (load(db).length) return
-    const reached = content.milestones.find(({ age }) => age.start <= EXAMPLE_MONTHS)
-    for (const [title, ago, note, isLinked] of EXAMPLES) {
-      insert(db, { title, happenedOn: addDays(today(), -ago), note, milestoneId: (isLinked && reached?.id) || '' })
+    for (const [title, ago, note] of EXAMPLES) {
+      insert(db, { title, happenedOn: addDays(today(), -ago), note, milestoneId: '' })
     }
+  },
+
+  // Only to a memory that is still as it was made up.
+  addMilestoneExamples({ db }, [first]) {
+    const link = db.prepare(
+      'UPDATE memories_entry SET milestone_id = ? WHERE title = ? AND note = ? AND milestone_id IS NULL',
+    )
+    for (const [title, , note, isLinked] of EXAMPLES) if (isLinked) link.run(first!.id, title, note)
   },
 } satisfies ScreenServer

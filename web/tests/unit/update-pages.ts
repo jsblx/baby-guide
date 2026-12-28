@@ -154,6 +154,11 @@ export const MEDLINE_PAGE = `<html><body><main><h1>Made-up development</h1>
 export const medline: MedlineSummary = { kind: 'medlineplus', url: MEDLINE_URL, ages: [0, 12] }
 export const MEDLINE_SITE: Site = { ...MEDLINEPLUS, pages: [medline] }
 
+// The preview: ages around its made-up baby's -----------------------------------------------------
+
+export const PREVIEW_SITES: Site[] = [NHS_SITE, { ...HSE_SITE, pages: [hseMilestones([6, 8]), HSE_SITE.pages[1]!] }]
+export const PREVIEW_PAGES = { [MILESTONES_URL]: milestonesPage(['6 months', '8 months']) }
+
 // The network --------------------------------------------------------------------------------------
 
 export const PAGES: Record<string, string> = {
@@ -186,5 +191,5 @@ export function fakeWeb(pages: Record<string, string | number | Answer | Error> 
     pauses.push(seconds)
     return Promise.resolve()
   }
-  return { asked, pauses, fetcher: new Fetcher({ send, sleep }) }
+  return { asked, pauses, send, fetcher: new Fetcher({ send, sleep }) }
 }

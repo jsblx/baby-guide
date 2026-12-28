@@ -16,7 +16,14 @@ process.once('SIGINT', () => {
 })
 
 try {
-  const { values } = parseArgs({ options: { 'data-dir': { type: 'string', default: process.env.APP_DATA_DIR } } })
+  const { values } = parseArgs({
+    options: { 'data-dir': { type: 'string', default: process.env.APP_DATA_DIR }, help: { type: 'boolean' } },
+  })
+  if (values.help) {
+    console.log('Fetch milestones, activities and video links from public health pages.\n')
+    console.log("Options:\n  --data-dir FOLDER  the app's data folder (default: APP_DATA_DIR, or else the app's own)")
+    process.exit()
+  }
   // Not at the top: the packages may not be there yet.
   const { defaultDataDir } = await import('../server/start.ts')
   const { update } = await import('../update/run.ts')

@@ -1,7 +1,8 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { beforeEach, expect, onTestFinished, test } from 'vitest'
-import { migrate, openDatabase } from '../../server/database.ts'
+import { CORE_FEATURE, coreMigrations, migrate, openDatabase } from '../../server/database.ts'
+import { openApp } from './test-app.ts'
 import { tempFolder } from './temp-folder.ts'
 
 let root: string
@@ -49,6 +50,20 @@ test('rebuilding a table keeps what refers to it, and broken references are refu
   write('one', '0003_c.sql', 'INSERT INTO c VALUES (9);')
   expect(() => run('one')).toThrow('broken references')
   expect(all('SELECT p FROM c')).toEqual([{ p: 1 }])
+})
+
+// tests/test_memories.py: test_a_database_from_before_this_screen_is_upgraded_and_keeps_its_profile
+test('a database from before the screens is upgraded and keeps its profile', async () => {
+  const dataDir = path.join(root, 'data')
+  mkdirSync(dataDir)
+  const old = openDatabase(path.join(dataDir, 'app.db'))
+  migrate(old, [{ name: CORE_FEATURE, migrations: coreMigrations }])
+  old.exec("INSERT INTO profile (id, name) VALUES (1, 'Sam')")
+  old.close()
+  const { get } = await openApp(dataDir)
+  expect(await get('/api/profile')).toMatchObject({ name: 'Sam' })
+  expect(await get('/api/memories')).toMatchObject({ entries: [] })
+  expect(await get('/api/milestones/ticks')).toEqual({ listed: [], gone: [] })
 })
 
 test('file names are checked', () => {

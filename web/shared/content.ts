@@ -72,4 +72,17 @@ export interface Content {
   links: Link[]
 }
 
+/** How the preview's own fetching of the sources is going. */
+export interface FetchStatus {
+  /** Shown at the top of the main screens; empty if there is nothing to say. */
+  text: string
+  running: boolean
+}
+
+/** What /api/content answers. */
+export interface ContentAnswer extends Content {
+  /** Only in the preview, which fetches by itself. */
+  fetching?: FetchStatus
+}
+
 export const includesAge = (age: AgeRange, months: number) => age.start <= months && months <= age.end

@@ -11,6 +11,7 @@ afterEach(() => {
   cleanup()
   vi.doUnmock('../../shared/config.ts')
   vi.resetModules()
+  vi.unstubAllGlobals()
 })
 
 test('no other file spells the name', async () => {
@@ -33,6 +34,25 @@ test('no other file spells the name', async () => {
       return count ? [[path.relative(web, file), count]] : []
     })
   expect(found, 'import APP_NAME from shared/config.ts instead').toEqual([['shared/config.ts', 1]])
+})
+
+// tests/test_app_name.py: test_changing_the_name_changes_every_page, test_command_line_help_uses_the_name
+test('changing the name changes the settings, the page for an unknown address and the help', async () => {
+  vi.resetModules()
+  vi.doMock('../../shared/config.ts', () => ({ APP_NAME: 'Renamed <App>' }))
+  vi.stubGlobal('fetch', () => Promise.resolve(Response.json({ name: '', birthDate: null, dueDate: null, age: null })))
+  const [{ default: Settings }, { default: NotFound }, { createClient }, { QueryClientProvider }, { HELP }] = await Promise.all([
+    import('../../app/screens/settings/page.tsx'),
+    import('../../app/not-found.tsx'),
+    import('../../app/data/client.ts'),
+    import('@tanstack/react-query'),
+    import('../../server/start.ts'),
+  ])
+  render(<QueryClientProvider client={createClient()}><Settings /></QueryClientProvider>)
+  expect(await screen.findByText(/^Renamed <App> keeps this/)).toBeTruthy()
+  render(<MemoryRouter><NotFound /></MemoryRouter>)
+  expect(screen.getByRole('link', { name: 'Back to Renamed <App>' }).getAttribute('href')).toBe('/')
+  expect(HELP).toContain('Run Renamed <App>.')
 })
 
 test('changing the name changes the header, the titles and the sign-in form', async () => {

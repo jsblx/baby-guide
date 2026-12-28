@@ -1,6 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { inTransaction } from '../../../server/database.ts'
-import { EXAMPLE_MONTHS } from '../../../server/examples.ts'
 import type { ScreenServer } from '../../../server/screens.ts'
 import type { Milestone, Source } from '../../../shared/content.ts'
 import { addDays } from '../../../shared/dates.ts'
@@ -75,14 +74,15 @@ const removeTick = (db: DatabaseSync, { id }: Milestone) =>
 
 export default {
   addRoutes(api, { db, content, today }) {
-    const milestones = new Map(content.milestones.map((item) => [item.id, item]))
+    const listed = () => new Map(content.milestones.map((item) => [item.id, item]))
 
-    api.get('/ticks', (c) => c.json(readTicks(db, milestones)))
+    api.get('/ticks', (c) => c.json(readTicks(db, listed())))
 
     // Both take {id} and answer with all ticks. In the body, because an id may hold any text.
     for (const [path, change] of [['/tick', addTick], ['/untick', removeTick]] as const) {
       api.post(path, async (c) => {
         const sent = (await c.req.json().catch(() => null)) as { id?: unknown } | null
+        const milestones = listed()
         const item = milestones.get(sent?.id as string)
         if (!item) return c.json({ error: 'That milestone is not in the list. Please reload the page.' }, 404)
         change(db, item, today())
@@ -91,11 +91,8 @@ export default {
     }
   },
 
-  addExamples({ db, content, today }) {
+  addMilestoneExamples({ db, today }, reached) {
     if (db.prepare('SELECT 1 FROM milestones_tick').get()) return
-    content.milestones
-      .filter(({ age }) => age.start <= EXAMPLE_MONTHS)
-      .slice(0, MAX_EXAMPLES)
-      .forEach((item, index) => addTick(db, item, addDays(today(), 15 * index - 40)))
+    reached.slice(0, MAX_EXAMPLES).forEach((item, index) => addTick(db, item, addDays(today(), 15 * index - 40)))
   },
 } satisfies ScreenServer

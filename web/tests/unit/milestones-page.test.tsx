@@ -143,7 +143,10 @@ test('each milestone shows its source and fetch date, and the page lists them al
 
 test('any id can be ticked and linked to, and text is never markup', async () => {
   const odd = 'a b/"<é>&~%20'
-  const { ask } = await openWith({ milestones: [milestone(odd, 0, 3, { title: '<b>', source: ITEMS[0]!.source })] })
+  const { ask } = await openWith({
+    milestones: [milestone(odd, 0, 3, { title: '<b>', source: ITEMS[0]!.source })],
+    notes: [note('n', 0, 36, '<b>a</b>', ['<b>'])],
+  })
   const anchor = milestoneAnchor(odd)
   expect(anchor).not.toMatch(/[\s%]/)
   const { container } = await showPage(Milestones, ask, `/milestones#${anchor}`)

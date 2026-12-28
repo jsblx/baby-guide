@@ -154,6 +154,8 @@ test('a refused form says why and keeps what was typed', async () => {
   const router = open('/memories/new')
   fireEvent.change(await field(/^Title/), { target: { value: 'Typed' } })
   fireEvent.change(await field(/^Note/), { target: { value: 'Long story' } })
+  fireEvent.change(await field(/^Date/), { target: { value: '2026-03-10' } })
+  fireEvent.change(await field(/^Milestone/), { target: { value: 'm1' } })
   fireEvent.change(await field(/^Add photos/), { target: { files: [file('a.jpg')] } })
   fireEvent.change(await field(/^Add photos/), { target: { files: [file('large.jpg', MAX_PHOTOS_SIZE)] } })
   expect(screen.getByRole('alert').textContent).toContain('MB together')
@@ -162,6 +164,7 @@ test('a refused form says why and keeps what was typed', async () => {
   fireEvent.click(button('Save'))
   expect((await screen.findByRole('alert')).textContent).toBe('Not like this.')
   expect([(await field(/^Title/)).value, (await field(/^Note/)).value]).toEqual(['Typed', 'Long story'])
+  expect([(await field(/^Date/)).value, (await field(/^Milestone/)).value]).toEqual(['2026-03-10', 'm1'])
   expect(screen.getAllByRole('img')).toHaveLength(2)
   expect(router.state.location.pathname).toBe('/memories/new')
 })
@@ -183,6 +186,7 @@ test('an edit starts from what is saved, and says before it deletes a photo', as
   expect([method, url]).toEqual(['PUT', '/api/memories/1'])
   expect(form!.getAll('removePhotos')).toEqual(['5'])
   expect([form!.get('note'), form!.get('milestoneId')]).toEqual(['Kept note', 'gone'])
+  expect(form!.get('happenedOn')).toBe('2026-03-10')
 })
 
 test('deleting asks first', async () => {
@@ -202,6 +206,18 @@ test('deleting asks first', async () => {
   expect(changes.map(({ method, url }) => [method, url])).toEqual([['DELETE', '/api/memories/2']])
   expect(screen.getByRole('heading', { name: 'Memory 1' })).toBeTruthy()
   expect(screen.queryByRole('heading', { name: 'Memory 2' })).toBeNull()
+})
+
+// tests/test_memories.py: test_text_is_escaped_everywhere
+test('text is never markup, also where a memory is changed or deleted', async () => {
+  entries = [memory(1, { title: '<b>Title</b>', note: '</textarea><i>' })]
+  open('/memories/1/edit')
+  expect([(await field(/^Title/)).value, (await field(/^Note/)).value]).toEqual(['<b>Title</b>', '</textarea><i>'])
+  expect(document.querySelector('b, i')).toBeNull()
+  cleanup()
+  open('/memories/1/delete')
+  expect(await screen.findByText('<b>Title</b>')).toBeTruthy()
+  expect(document.querySelector('b, i')).toBeNull()
 })
 
 test.each(['edit', 'delete'])('a memory that is not there cannot be opened to %s', async (what) => {

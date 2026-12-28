@@ -3,7 +3,7 @@ import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import type { DatabaseSync } from 'node:sqlite'
 import type { Hono } from 'hono'
-import type { Content } from '../shared/content.ts'
+import type { Content, Milestone } from '../shared/content.ts'
 import type { Profile } from '../shared/profile.ts'
 import { CORE_FEATURE } from './database.ts'
 
@@ -29,6 +29,7 @@ import { CORE_FEATURE } from './database.ts'
 
 export interface ServerContext {
   db: DatabaseSync
+  /** Read its lists anew for each request: in the preview they are replaced as the sources arrive. */
   content: Content
   /** Where personal data goes. Keep uploaded files under this folder. */
   dataDir: string
@@ -43,6 +44,11 @@ export interface ScreenServer {
    * transaction. Add nothing if there are records already: they may come from an older preview.
    */
   addExamples?: (context: ServerContext & { profile: Profile }) => void
+  /**
+   * More of it, about the milestones that the made-up baby has reached, youngest age first. Runs once
+   * too, but only when there are any: at the start, or later when the preview has fetched them.
+   */
+  addMilestoneExamples?: (context: ServerContext, reached: Milestone[]) => void
 }
 
 export interface Screen {

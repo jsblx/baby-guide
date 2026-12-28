@@ -18,12 +18,15 @@ export function isTailscaleHost(name: string): boolean {
   return name.startsWith('[fd7a:115c:a1e0:') // fd7a:115c:a1e0::/48
 }
 
-/** Why the request is refused, or null. There is no login, so the browser has to be kept honest. */
-export function refusal(c: Context, isPreview: boolean): string | null {
+/**
+ * Why the request is refused, or null. There is no login, so the browser has to be kept honest.
+ * With `anyHost` the app was opened to the network on purpose, where it has names we cannot know.
+ */
+export function refusal(c: Context, isPreview: boolean, anyHost = false): string | null {
   const host = c.req.header('Host') ?? ''
   const name = hostName(host)
   // Another site can point its own name at 127.0.0.1; its name then shows here.
-  if (name === null || !(LOOPBACK.includes(name) || (isPreview && isTailscaleHost(name)))) {
+  if (name === null || !(anyHost || LOOPBACK.includes(name) || (isPreview && isTailscaleHost(name)))) {
     return isPreview ? 'Open the preview at its private Tailscale address' : 'Open the app as localhost or 127.0.0.1'
   }
 

@@ -1,11 +1,12 @@
 import { useEffect, useRef } from 'react'
 import { Link, useLocation } from 'react-router'
-import { AREAS, type Content, type Milestone } from '../../../shared/content.ts'
+import { AREAS, type ContentAnswer, type Milestone } from '../../../shared/content.ts'
 import { dayText } from '../../../shared/dates.ts'
 import { ageState, milestoneAnchor, type AgeState, type GoneTick, type Ticks } from '../../../shared/milestones.ts'
 import { ageText, LAST_MONTH, uncovered } from '../../components/ages.ts'
+import { nothingFetched } from '../../components/Gaps.tsx'
 import { Page, Problem, titleMeta } from '../../components/Page.tsx'
-import { NoteCard, NOTHING_FETCHED, Notice, OtherSources, TOO_OLD } from '../../components/Sourced.tsx'
+import { NoteCard, Notice, OtherSources, TOO_OLD } from '../../components/Sourced.tsx'
 import { ItemSource } from '../../components/Sources.tsx'
 import { useContent } from '../../data/content.ts'
 import { useProfile } from '../../data/profile.ts'
@@ -31,7 +32,7 @@ export default function Milestones() {
   const { milestones, notes } = content.data
   const gone = ticks.data.gone.flatMap(({ source }) => source ?? [])
   return (
-    <Page title={screen.title} cited={[...[...milestones, ...notes].map(({ source }) => source), ...gone]}>
+    <Page title={screen.title} cited={[...[...milestones, ...notes].map(({ source }) => source), ...gone]} fetching={content.data.fetching}>
       <Checklist content={content.data} ticks={ticks.data} months={profile.data.age?.months ?? null} />
     </Page>
   )
@@ -61,7 +62,7 @@ function groupByAge(items: Milestone[]): Milestone[][] {
   return groups
 }
 
-function Checklist({ content, ticks, months }: { content: Content; ticks: Ticks; months: number | null }) {
+function Checklist({ content, ticks, months }: { content: ContentAnswer; ticks: Ticks; months: number | null }) {
   const { milestones, notes, links } = content
   const tickedOn = new Map(ticks.listed.map((tick) => [tick.id, tick.tickedOn]))
   const groups = groupByAge(milestones).map((items) => ({ items, state: ageState(items[0]!.age, months) }))
@@ -121,8 +122,9 @@ function summary(items: Milestone[], tickedOn: Map<string, string>, months: numb
 }
 
 /** What to say about ages the sources have no milestones for. */
-function Missing({ content: { milestones, notes }, months }: { content: Content; months: number | null }) {
-  if (!milestones.length && !notes.length) return <Notice>{NOTHING_FETCHED}</Notice>
+function Missing({ content, months }: { content: ContentAnswer; months: number | null }) {
+  const { milestones, notes } = content
+  if (!milestones.length && !notes.length) return <Notice>{nothingFetched(content)}</Notice>
   const gaps = uncovered(milestones)
   return (
     <>

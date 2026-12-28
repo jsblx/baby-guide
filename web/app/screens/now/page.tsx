@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
-import { AREAS, includesAge, type Activity, type Content, type Milestone } from '../../../shared/content.ts'
+import { AREAS, includesAge, type Activity, type Content, type ContentAnswer, type Milestone } from '../../../shared/content.ts'
 import { ageState, milestoneLink } from '../../../shared/milestones.ts'
 import { ageText, LAST_MONTH } from '../../components/ages.ts'
+import { nothingFetched } from '../../components/Gaps.tsx'
 import { Page, Problem, titleMeta } from '../../components/Page.tsx'
-import { NO_VIDEO, NoteCard, NOTHING_FETCHED, Notice, OtherSources, TOO_OLD } from '../../components/Sourced.tsx'
+import { NO_VIDEO, NoteCard, Notice, OtherSources, TOO_OLD } from '../../components/Sourced.tsx'
 import { ItemSource, OutsideLink } from '../../components/Sources.tsx'
 import { useContent } from '../../data/content.ts'
 import { useProfile } from '../../data/profile.ts'
@@ -33,7 +34,7 @@ export default function Now() {
   const guide = months === null ? null : pick(content.data, months, ticked)
   const cited = guide ? [...guide.expected, ...guide.ahead, ...guide.ideas, ...guide.notes].map(({ source }) => source) : []
   return (
-    <Page title={screen.title} cited={cited}>
+    <Page title={screen.title} cited={cited} fetching={content.data.fetching}>
       <div className={styles.now}>
         <section className="card">
           <h2>{name || 'Your baby'}</h2>
@@ -57,8 +58,9 @@ const pick = ({ milestones, activities, notes }: Content, months: number, ticked
   ideas: activities.filter(({ age }) => includesAge(age, months)),
 })
 
-function Missing({ content: { milestones, activities, notes }, months }: { content: Content; months: number | null }) {
-  if (!milestones.length && !activities.length && !notes.length) return <Notice>{NOTHING_FETCHED}</Notice>
+function Missing({ content, months }: { content: ContentAnswer; months: number | null }) {
+  const { milestones, activities, notes } = content
+  if (!milestones.length && !activities.length && !notes.length) return <Notice>{nothingFetched(content)}</Notice>
   return months !== null && months > LAST_MONTH && <Notice>{TOO_OLD}</Notice>
 }
 

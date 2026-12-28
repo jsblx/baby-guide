@@ -9,10 +9,6 @@ import { ItemSource, OutsideLink, shortAddress } from './Sources.tsx'
  * content, with its source.
  */
 
-// The updater is part of the Python app and writes to that app's data folder unless it is told another.
-export const NOTHING_FETCHED =
-  'Nothing has been fetched from a health source yet. ' +
-  "Run python3 -m app.update with --data-dir and this app's data folder, then restart the app."
 export const NO_VIDEO =
   'The sources used link no video for what is shown here. This app only links to videos and copies none.'
 export const TOO_OLD = 'This app is meant for birth to 3 years: content for older children is incomplete.'

@@ -1,16 +1,12 @@
 import { APP_NAME } from '../../shared/config.ts'
-import type { Content, Link } from '../../shared/content.ts'
+import type { ContentAnswer, Link } from '../../shared/content.ts'
+import { Gap, nothingFetched } from './Gaps.tsx'
 import { OutsideLink, shortAddress } from './Sources.tsx'
 
 /** Says so when there is no content from a health source at all. */
-export function NothingFetched({ content }: { content: Content }) {
+export function NothingFetched({ content }: { content: ContentAnswer }) {
   if (content.milestones.length || content.activities.length || content.notes.length) return null
-  return (
-    <p className="card gap">
-      Nothing has been fetched from a health source yet. Run python3 -m app.update --data-dir with the data folder of this
-      app, then restart the app.
-    </p>
-  )
+  return <Gap text={nothingFetched(content)} />
 }
 
 /** The sources that are only linked to. */
