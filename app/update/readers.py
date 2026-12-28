@@ -531,16 +531,19 @@ class HseMilestones:
                     opening = " ".join(_plain(block.intro).split()[:4])
                     if block.only_a_link or fingerprint(opening) in self.pointers:
                         continue
-                found += _milestones_in(
-                    block,
-                    _name(path),
-                    age,
-                    area,
-                    f"{path[0]}.",
-                    intros=self.intros,
-                    subjects=self.subjects,
-                    openings=self.openings,
-                )
+                found += [
+                    {**item, "age_label": path[0]}
+                    for item in _milestones_in(
+                        block,
+                        _name(path),
+                        age,
+                        area,
+                        f"{path[0]}.",
+                        intros=self.intros,
+                        subjects=self.subjects,
+                        openings=self.openings,
+                    )
+                ]
         have = {(item["by"], item["area"]) for item in found}
         missing = [
             f"{area} at {age} months"
@@ -602,6 +605,191 @@ class HseActivities:
         ]
         new = unused(lambda codes: _covered(codes, self.leave, taken))
         return Reading([], activities, new, [])
+
+
+# NHS --------------------------------------------------------------------------
+
+_NHS_VIDEO = "app-brightcove-video"
+_NHS_VIDEO_DATE = "app-brightcove-video--date"
+
+
+class NhsPick(NamedTuple):
+    """A section or video of an NHS page, chosen in ``sources.py``."""
+
+    label: str  # our own words for it
+    code: str  # the fingerprint of its name
+    ages: Tuple[int, int]
+    # How many headings up from its own the source says the age: 0 is its own,
+    # 1 the one above. None: the page gives no age, and ``ages`` is our choice.
+    says: Optional[int] = None
+
+
+def _take_videos(node):
+    """Take the video boxes out of ``node``, and return them."""
+    found, kept = [], []
+    for child in node.children:
+        if isinstance(child, Node):
+            if _NHS_VIDEO in child.classes:
+                found.append(child)
+                continue
+            found += _take_videos(child)
+        kept.append(child)
+    node.children = kept
+    return found
+
+
+@dataclass(frozen=True)
+class NhsPage:
+    """A page of the NHS website: things to do, under headings, and videos.
+
+    ``take``: the sections and videos to use. Each must be there exactly once.
+    A section's text is kept as the page has it: each paragraph and each list
+    entry is a step of its own, in page order.
+    ``leave``: looked at and not used, with everything below.
+    ``titled``: start each title with the page's own heading.
+    """
+
+    url: str
+    take: Tuple[NhsPick, ...]
+    leave: Tuple[Pick, ...] = ()
+    area: Optional[str] = None
+    titled: bool = False
+
+    def read(self, text):
+        page = parse(text)
+        article = page.find(lambda node: node.tag == "article")
+        heading = page.find(lambda node: node.tag == "h1")
+        if article is None or heading is None:
+            raise ReadError("the article text was not found")
+        videos = []
+        for box in _take_videos(article):
+            title = box.find(lambda node: node.tag == "h2")
+            if title is None:
+                raise ReadError("a video has no heading")
+            words = [
+                node.text()
+                for node in box.walk()
+                if node.tag == "p" and _NHS_VIDEO_DATE not in node.parent.classes and node.text()
+            ]
+            videos.append(((title.text(),), words))
+        found = [(path, pieces, _codes(path)) for path, pieces in sections(article) if path]
+        # A video's code is its own, so a heading alone can never stand in for it.
+        found += [(path, words, [fingerprint(f"(video) {path[0]}")]) for path, words in videos]
+        is_video = {id(words) for _, words in videos}
+        chosen = {pick.code: pick for pick in self.take}
+        own = [codes[-1] for _, _, codes in found]
+        taken = [codes for _, _, codes in found if codes[-1] in chosen]
+
+        def unused(covered):
+            return [
+                (_name(path), codes[-1])
+                for path, pieces, codes in found
+                if codes[-1] not in chosen
+                and (id(pieces) in is_video or _has_text(pieces))
+                and not covered(codes)
+            ]
+
+        for pick in self.take:
+            if own.count(pick.code) != 1:
+                problem = "is there more than once" if pick.code in own else "is missing"
+                left = {entry.code for entry in self.leave}
+                raise ReadError(
+                    f"the section {pick.label!r} ({pick.code}) {problem}",
+                    unused(lambda codes: codes[-1] in left),
+                )
+        activities = []
+        for path, pieces, codes in found:
+            pick = chosen.get(codes[-1])
+            if not pick:
+                continue
+            video = id(pieces) in is_video
+            words = pieces if video else _verbatim(blocks(pieces, _name(path)))
+            if not words:
+                raise ReadError(f"the section {_name(path)!r} has no text to use")
+            title = f"{heading.text()}: {path[-1]}" if self.titled else path[-1]
+            item = {
+                "title": title,
+                "age_months": {"from": pick.ages[0], "to": pick.ages[1]},
+                "age_label": _age_words(path, pick),
+                "steps": words,
+            }
+            if not self.titled:
+                item["description"] = " · ".join((heading.text(), *path[:-1]))
+            if video:
+                item["video_url"] = self.url
+            if self.area:
+                item["area"] = self.area
+            activities.append(item)
+        return Reading([], activities, unused(lambda codes: _covered(codes, self.leave, taken)), [])
+
+
+def _verbatim(found):
+    """Each paragraph and list entry as it is, not joined into sentences."""
+    result = []
+    for block in found:
+        if block.kind in ("do", "dont"):
+            result += steps([block])
+        else:
+            if block.intro and not block.only_a_link:
+                result.append(block.intro)
+            result += block.items
+    return result
+
+
+def _age_words(path, pick):
+    """The heading that says the age, or else that the page says none."""
+    if pick.says is None:
+        who = "babies" if pick.ages[1] <= 12 else "toddlers"
+        return f"For {who} (the page gives no age in months)"
+    if pick.says >= len(path):
+        raise ReadError(f"the section {_name(path)!r} is no longer under the heading with its age")
+    heading = path[-1 - pick.says]
+    stated = re.search(r"\(([^()]*\d[^()]*)\)$", heading)  # "... (6 to 30 months)"
+    return stated[1] if stated else heading
+
+
+# MedlinePlus ------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class MedlineSummary:
+    """The summary of a MedlinePlus health topic, which is in the public domain.
+
+    Only that summary is read: the rest of a page may be someone's copyright.
+    It is kept whole, as a note to read.
+    """
+
+    url: str
+    ages: Tuple[int, int]
+
+    def read_note(self, text):
+        page = parse(text)
+        summary = page.find(lambda node: node.attrs.get("id") == "topic-summary")
+        heading = page.find(lambda node: node.tag == "h1")
+        if summary is None or heading is None:
+            raise ReadError("the topic summary was not found")
+        body = []
+        for child in summary.children:
+            if isinstance(child, str):
+                if child.strip():
+                    raise ReadError(f"text in the summary is not in a paragraph: {child.strip()!r}")
+                continue
+            if child.tag == "ul":
+                entries = [node.text() for node in child.walk() if node.tag == "li" and node.text()]
+                if entries:
+                    body.append(entries)
+            elif child.tag in ("p", "h2", "h3", "h4"):
+                if child.text():
+                    body.append(child.text())
+            else:
+                raise ReadError(f"there is a <{child.tag}> in the summary, which cannot be read")
+        if not body:
+            raise ReadError("the topic summary is empty")
+        return {
+            "title": heading.text(),
+            "age_months": {"from": self.ages[0], "to": self.ages[1]},
+            "body": body,
+        }
 
 
 # CDC --------------------------------------------------------------------------

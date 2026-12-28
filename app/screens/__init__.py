@@ -19,6 +19,9 @@ A route::
         request.db.execute(...)      # committed when the handler returns
         return redirect("/<name>")
 
+Call ``request.cite(item.source)`` for everything from a source that a page
+shows: the page lists those sources at its end.
+
 See app/web.py for everything ``request`` offers. Put a screen's tests in its
 own file, tests/test_<name>.py.
 """

@@ -4,6 +4,7 @@ import unittest
 from pathlib import Path
 
 from app.content import CONTENT_DIR, ContentError, load_content
+from tests.support import SAMPLES
 
 SOURCE = {"name": "A source", "url": "https://example.org/a", "fetched": "2026-12-28"}
 MILESTONE = {"id": "m", "title": "T", "area": "movement", "age_months": {"from": 1, "to": 2}, "source": SOURCE}
@@ -17,10 +18,13 @@ class ContentTest(unittest.TestCase):
                 Path(folder, f"{name}.json").write_text(json.dumps(data))
             return load_content(folder)
 
-    def test_the_shipped_samples_load_and_are_labelled(self):
-        with tempfile.TemporaryDirectory() as folder:
-            Path(folder, "sample.json").write_bytes((CONTENT_DIR / "sample.json").read_bytes())
-            content = load_content(folder)
+    def test_the_app_ships_links_and_no_text_to_show_as_fact(self):
+        content = load_content(CONTENT_DIR)
+        self.assertEqual(((), (), ()), (content.milestones, content.activities, content.notes))
+        self.assertTrue(content.links)
+
+    def test_the_samples_load_and_are_labelled(self):
+        content = load_content(SAMPLES)
         self.assertTrue(content.milestones and content.activities)
         for item in content.milestones + content.activities:
             self.assertTrue(item.sample, item.id)

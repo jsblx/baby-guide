@@ -7,10 +7,14 @@ from pathlib import Path
 
 from app import db
 from app.application import App
-from tests.support import AppTestCase
+from tests.support import SAMPLES, AppTestCase
 
 
 class MemoriesTest(AppTestCase):
+    def setUp(self):
+        super().setUp()
+        self.app = App(self.data_dir, content_dir=SAMPLES)
+
     def fields(self, title="First roll", happened_on="2026-03-10", note="", milestone_id=""):
         return {"title": title, "happened_on": happened_on, "note": note, "milestone_id": milestone_id}
 
@@ -38,7 +42,7 @@ class MemoriesTest(AppTestCase):
 
     def test_an_added_memory_is_kept_after_a_restart(self):
         self.add(note="On the mat.\r\nTwice!", milestone_id="sample-milestone-movement")
-        self.app = App(self.data_dir)
+        self.app = App(self.data_dir, content_dir=SAMPLES)
         self.assertEqual(
             [(1, "First roll", "2026-03-10", "On the mat.\nTwice!", "sample-milestone-movement")],
             self.rows(),

@@ -4,6 +4,7 @@ import re
 from datetime import date
 
 from app.ages import current_age
+from app.screens.milestones import source_line
 from app.web import Safe, Screen, join, redirect
 
 SCREEN = Screen(title="Memories", order=30)
@@ -158,6 +159,8 @@ def _age_then(birth, happened_on):
 def _item(request, row, birth):
     linked = row["milestone_id"]
     milestone = next((m for m in request.content.milestones if m.id == linked), None)
+    if milestone:
+        request.cite(milestone.source)
     return SCREEN.fragment(
         "item.html",
         id=row["id"],
@@ -170,6 +173,7 @@ def _item(request, row, birth):
             "milestone.html",
             title=milestone.title,
             label="Sample, not medical information" if milestone.sample else "",
+            source=source_line(milestone.source),
         ) if milestone else "",
     )
 
@@ -179,6 +183,8 @@ def _notices(kind, texts):
 
 
 def _form_page(request, values, row=None, errors=()):
+    # The list holds every milestone's title.
+    request.cite(*(item.source for item in request.content.milestones))
     options = [("", "None")]
     options += [
         (item.id, f"{item.title} (sample)" if item.sample else item.title)

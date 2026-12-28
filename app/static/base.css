@@ -157,3 +157,11 @@ button {
 }
 
 .bottom-bar a[aria-current="page"] { color: var(--accent); font-weight: 700; }
+
+/* Sources, link-only sources, notes and missing content (app/views.py). */
+.sources { margin-top: 1.5rem; border-top: 1px solid var(--border); padding-top: 0.75rem; }
+.sources ul, .links ul { margin: 0.25rem 0; padding-left: 1.25rem; }
+.sources li, .links li { margin-bottom: 0.5rem; overflow-wrap: anywhere; }
+.note summary { cursor: pointer; }
+.note summary h2 { display: inline; }
+.gap { color: var(--muted); }

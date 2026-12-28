@@ -1,6 +1,6 @@
 from datetime import date, timedelta
 
-from tests.test_milestones import VERDICTS, ContentTestCase as _ContentTestCase, milestone
+from tests.test_milestones import REASSURANCE, VERDICTS, ContentTestCase as _ContentTestCase, milestone, note
 
 
 def activity(id, start, end, **extra):
@@ -89,11 +89,16 @@ class NowTest(_ContentTestCase):
             self.assertIn('href="/settings">Add a birth date</a>', page)
             self.assertNotIn("What to expect at this age", page)
 
-    def test_it_reassures_and_never_gives_a_verdict(self):
+    def test_it_reassures_only_in_a_sources_words_and_never_gives_a_verdict(self):
         self.born(5)
         page = self.text("/now")
-        self.assertIn("Every baby differs", page)
-        self.assertIn("talk to a doctor", page)
+        self.assertNotIn("talk to a doctor", page)  # the app writes no advice of its own
+        self.assertNotRegex(page.lower(), VERDICTS)
+        self.use(notes=[note("calm", 0, 12, REASSURANCE), note("older", 24, 36, "For later.")])
+        page = self.text("/now")
+        self.assertIn(REASSURANCE, page)
+        self.assertIn('href="https://example.org/calm"', page)
+        self.assertNotIn("For later.", page)
         self.assertNotRegex(page.lower(), VERDICTS)
 
     def test_samples_are_labelled(self):

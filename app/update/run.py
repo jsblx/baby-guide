@@ -1,7 +1,8 @@
-"""Fetch every page of one site and rewrite the fetched content file.
+"""Fetch every page of every site and rewrite the fetched content file.
 
-The file is replaced only when all of a site's pages were fetched and read and
-the result passes the app's own content checks. Otherwise it is left as it is.
+A site's part of the file is replaced only when all of its pages were fetched
+and read and the result passes the app's own content checks. Otherwise the site
+keeps what it gave the last time. The file is swapped in whole.
 """
 
 import argparse
@@ -21,6 +22,7 @@ from app.update.sources import SITES
 # Inside the data folder, which git ignores: the text must never be committed.
 FOLDER = "content"
 FILE = "official.json"
+KINDS = ("milestones", "activities", "notes")
 
 
 def _digest(*parts):
@@ -32,11 +34,26 @@ def _say_new(url, new, say):
         say(f'New on {url}, not used: {name}. Add it to app/update/sources.py as "{code}".')
 
 
+def _source(site, url, today):
+    source = {"name": site.name, "url": url, "fetched": today.isoformat()}
+    extras = {
+        "attribution": site.attribution.format(date=today),
+        "licence": site.licence,
+        "licence_url": site.licence_url,
+        "note": site.note,
+    }
+    return {**source, **{key: value for key, value in extras.items() if value}}
+
+
 def collect(site, fetcher, today, say):
     """Everything from one site, in the content format."""
-    milestones, activities = [], []
+    milestones, activities, notes = [], [], []
     for page in site.pages:
+        source = _source(site, page.url, today)
         try:
+            if hasattr(page, "read_note"):
+                notes.append((page.read_note(fetcher.page(page.url)), source))
+                continue
             found = page.read(fetcher.page(page.url))
         except ReadError as error:
             _say_new(page.url, error.new, say)
@@ -46,30 +63,30 @@ def collect(site, fetcher, today, say):
         _say_new(page.url, found.new, say)
         for name, words in found.left_out:
             say(f"Left out on {page.url}, under {name}, not saved: {words}")
-        source = {"name": site.name, "url": page.url, "fetched": today.isoformat()}
         milestones += [(item, source) for item in found.milestones]
         activities += [(item, source) for item in found.activities]
 
     # A milestone is shown from the age before its own that the site has, to its own.
     ages = sorted({item["by"] for item, _ in milestones})
     since = dict(zip(ages, [0] + ages))
-    data = {"format": FORMAT_VERSION, "milestones": [], "activities": []}
+    data = {kind: [] for kind in KINDS}
     seen = set()
     for item, source in milestones:
         item_id = f"{site.key}-milestone-{item['by']}m-{_digest(item['area'], item['title'])}"
         if item_id in seen:
             continue
         seen.add(item_id)
-        data["milestones"].append(
-            {
-                "id": item_id,
-                "title": item["title"],
-                "area": item["area"],
-                "age_months": {"from": since[item["by"]], "to": item["by"]},
-                "description": item["description"],
-                "source": source,
-            }
-        )
+        entry = {
+            "id": item_id,
+            "title": item["title"],
+            "area": item["area"],
+            "age_months": {"from": since[item["by"]], "to": item["by"]},
+            "description": item["description"],
+            "source": source,
+        }
+        if "age_label" in item:
+            entry["age_label"] = item["age_label"]
+        data["milestones"].append(entry)
     for item, source in activities:
         base = item_id = f"{site.key}-activity-{_digest(source['url'], item['title'])}"
         number = 1
@@ -78,65 +95,106 @@ def collect(site, fetcher, today, say):
             item_id = f"{base}-{number}"
         seen.add(item_id)
         data["activities"].append({"id": item_id, **item, "source": source})
+    for note, source in notes:
+        item_id = f"{site.key}-note-{_digest(source['url'])}"
+        data["notes"].append({"id": item_id, **note, "source": source})
     return data
+
+
+def _draft(data, folder, name):
+    """Write ``data`` in ``folder`` and check it as the app would."""
+    draft = Path(folder) / name
+    draft.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+    load_content(CONTENT_DIR, folder)
+    return draft
+
+
+def _content(data):
+    return {"format": FORMAT_VERSION, **data}
+
+
+def check(data, target):
+    """Check one site's content without saving it."""
+    target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=target.parent) as folder:
+        _draft(_content(data), folder, target.name)
 
 
 def save(data, target):
     """Check ``data`` as the app would, then swap it in whole."""
     target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=target.parent) as folder:
-        draft = Path(folder) / target.name
-        draft.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
-        load_content(CONTENT_DIR, folder)
-        os.replace(draft, target)
+        os.replace(_draft(_content(data), folder, target.name), target)
 
 
-def saved_from(target, sites):
-    """The listed site the saved content came from, or None."""
+def saved(target):
+    """What the file holds now, by kind; nothing if it cannot be read."""
     try:
         data = json.loads(target.read_text(encoding="utf-8"))
-        first = (data["milestones"] + data["activities"])[0]["id"]
-        return next((site for site in sites if first.startswith(f"{site.key}-")), None)
-    except (OSError, ValueError, LookupError, TypeError, AttributeError):
-        return None
+        return {kind: list(data.get(kind, [])) for kind in KINDS}
+    except (OSError, ValueError, TypeError, AttributeError):
+        return {kind: [] for kind in KINDS}
+
+
+def of_site(data, site):
+    return {
+        kind: [
+            item for item in items
+            if isinstance(item, dict) and str(item.get("id", "")).startswith(f"{site.key}-")
+        ]
+        for kind, items in data.items()
+    }
+
+
+def _count(data):
+    return ", ".join(f"{len(data[kind])} {kind}" for kind in KINDS)
 
 
 def update(data_dir, sites=SITES, fetcher=None, today=None, say=print):
-    """Refresh the content. True if it was rewritten."""
+    """Refresh the content. True if every site was refreshed."""
     fetcher = fetcher or Fetcher()
     today = today or date.today()
     data_dir = Path(data_dir)
     data_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
     target = data_dir / FOLDER / FILE
-    previous = saved_from(target, sites)
+    previous = saved(target)
+    combined = {kind: [] for kind in KINDS}
+    fresh = 0
     for site in sites:
         say(f"Fetching from {site.name} ...")
         try:
             data = collect(site, fetcher, today, say)
-            save(data, target)
+            check(data, target)
+            fresh += 1
+            say(f"Got {_count(data)} from {site.name}.")
         except (FetchError, ReadError, ContentError, OSError, ValueError) as error:
             say(f"FAILED, {site.name}: {error}")
-            if site == previous:
-                say(f"Kept the last good content, which is from {site.name}. Nothing was changed.")
-                if site != sites[-1]:
-                    say(f"To use another source instead, delete {target} and run this again.")
-                return False
-            continue
-        say(
-            f"Saved {len(data['milestones'])} milestones and {len(data['activities'])} "
-            f"activities from {site.name} to {target}"
-        )
-        say("Restart the app to see them.")
-        return True
-    kept = "The last good content was kept." if target.exists() else "There is no fetched content yet."
-    say(f"Nothing was updated. {kept}")
-    return False
+            data = of_site(previous, site)
+            if any(data.values()):
+                say(f"Kept the last good content from {site.name}.")
+            else:
+                say(f"There is no content from {site.name} yet.")
+        for kind in KINDS:
+            combined[kind] += data[kind]
+    nothing = "The last good content was kept." if target.exists() else "There is no fetched content yet."
+    if not fresh:
+        say(f"Nothing was updated. {nothing}")
+        return False
+    try:
+        save(combined, target)
+    except (ContentError, OSError, ValueError) as error:
+        say(f"FAILED to save: {error}")
+        say(f"Nothing was updated. {nothing}")
+        return False
+    say(f"Saved {_count(combined)} to {target}")
+    say("Restart the app to see them.")
+    return fresh == len(sites)
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(
         prog="python3 -m app.update",
-        description="Fetch milestones and activities from official public health pages.",
+        description="Fetch milestones, activities and video links from public health pages.",
     )
     parser.add_argument(
         "--data-dir",

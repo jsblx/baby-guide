@@ -1,9 +1,9 @@
 """The Now screen: what to expect at the baby's age, what is next, how to help."""
 
+from app import views
 from app.content import AREAS
 from app.screens.milestones import (
     age_state,
-    age_text,
     born_months,
     item_link,
     load_ticks,
@@ -29,6 +29,7 @@ def show(request):
         name=profile.name or "Your baby",
         age=age.text if age else "Add a birth date or due date to see the age.",
         guide=SCREEN.fragment("ask.html") if months is None else _guide(request, months),
+        links=views.links_section(request.content.links),
     )
 
 
@@ -43,24 +44,37 @@ def _guide(request, months):
         if age_state(item.age, months) == "ahead" and item.id not in ticks
     ]
     ideas = [item for item in request.content.activities if item.age.includes(months)]
+    notes = [note for note in request.content.notes if note.age.includes(months)]
+    shown = (*expected, *ahead[:COMING_UP], *ideas, *notes)
+    request.cite(*(item.source for item in shown))
     return SCREEN.fragment(
         "guide.html",
+        missing=_missing(request.content, months),
+        notes=join(views.note_card(note) for note in notes),
         expected=_list(
             [_milestone(item, item.id in ticks) for item in expected],
             SHOWN_EXPECTED,
-            "No milestones are listed for exactly this age.",
+            "No milestones are listed for exactly this age in the sources used.",
         ),
         ahead=_list(
             [_milestone(item, False) for item in ahead[:COMING_UP]],
             COMING_UP,
-            "Nothing further is listed yet.",
+            "Nothing further is listed yet in the sources used.",
         ),
         ideas=_list(
             [_idea(item) for item in ideas],
             SHOWN_IDEAS,
-            "No ideas are listed for exactly this age.",
+            "No ideas are listed for exactly this age in the sources used.",
         ),
     )
+
+
+def _missing(content, months):
+    if not (content.milestones or content.activities or content.notes):
+        return views.notice(views.NOTHING_FETCHED)
+    if months > views.LAST_MONTH:
+        return views.notice("This app is meant for birth to 3 years: content for older children is incomplete.")
+    return ""
 
 
 def _list(rows, shown, empty):
@@ -80,7 +94,7 @@ def _milestone(item, done):
         label=sample_label(item),
         done="Done · " if done else "",
         area=AREAS[item.area],
-        ages=age_text(item.age),
+        ages=views.age_text(item),
         source=source_line(item.source),
     )
 
@@ -92,5 +106,6 @@ def _idea(item):
         label="Sample, not medical advice" if item.sample else "",
         description=item.description,
         steps=join(SCREEN.fragment("step.html", text=step) for step in item.steps),
+        video=SCREEN.fragment("video.html", url=item.video_url) if item.video_url else "",
         source=source_line(item.source),
     )
