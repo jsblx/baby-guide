@@ -1,0 +1,8 @@
+{
+  "name": "pnpm-for-this-app",
+  "private": true,
+  "description": "The pnpm that scripts/start.ts uses when this computer has none. The lock file holds its fingerprints.",
+  "dependencies": {
+    "pnpm": "12.30.1"
+  }
+}

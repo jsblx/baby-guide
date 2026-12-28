@@ -1,0 +1,12 @@
+node_modules/
+build/
+.react-router/
+test-results/
+playwright-report/
+
+# Personal data lives here. The repository is public: never commit it.
+/data/
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
