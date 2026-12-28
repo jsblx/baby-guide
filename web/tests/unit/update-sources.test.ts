@@ -51,6 +51,10 @@ test('no recorded HSE code is lost', () => {
     Record<string, string[]>
   >
   expect(Object.keys(recorded)).toHaveLength(10)
+  // The one for a range of ages, which was lost once.
+  const openings = Object.values(recorded).flatMap((lists) => (lists.openings ? [lists.openings] : []))
+  expect(openings).toHaveLength(4)
+  for (const codes of openings) expect(codes).toContain('09d6ac12c081')
   const NAMES: Record<string, string> = { age_headings: 'ageHeadings' }
   const lost = Object.entries(recorded).flatMap(([url, lists]) => {
     const page = Object.entries(pages.find((entry) => entry.url === url) ?? {})

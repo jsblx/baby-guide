@@ -6,7 +6,7 @@ import { isPreview, readPreviewSettings } from '../server/preview-settings.ts'
 /**
  * The one command: installs what the app needs, builds it and starts it. It needs only Node.
  *
- *     node web/scripts/start.ts [--port PORT] [--data-dir FOLDER]
+ *     node web/scripts/start.ts [--port PORT] [--data-dir FOLDER] [--host ADDRESS]
  *
  * With PREVIEW=1 it starts the phone preview instead (server/preview-settings.ts).
  * Nothing but Node itself may be imported above, because the packages may not be there yet.

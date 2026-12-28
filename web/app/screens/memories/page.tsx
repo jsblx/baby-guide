@@ -33,7 +33,7 @@ export default function Memories() {
   const linked = (memory: Memory) => milestones.get(memory.milestoneId ?? '')
   const notice = NOTICES.get(query.get('done') ?? '')
   return (
-    <Page title={screen.title} cited={entries.flatMap((memory) => linked(memory)?.source ?? [])}>
+    <Page title={screen.title} cited={entries.flatMap((memory) => linked(memory)?.source ?? [])} fetching={content.fetching}>
       {notice && <p className="card" role="status">{notice}</p>}
       <p>
         <Link className={styles.add} to="/memories/new">Add a memory</Link>

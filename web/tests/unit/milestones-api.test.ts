@@ -14,6 +14,8 @@ test('a tick keeps its first date, also through a restart', async () => {
   first.context.db.close()
 
   const later = await openWith({ milestones: ITEMS }, first.dataDir)
+  // Nor does another profile change it.
+  expect((await later.born(8)).status).toBe(200)
   await later.tick('b')
   await later.tick('a')
   const listed = [{ id: 'b', tickedOn: '2026-03-09' }, { id: 'a', tickedOn: TODAY }]

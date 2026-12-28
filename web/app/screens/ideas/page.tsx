@@ -1,8 +1,8 @@
 import { Link, useNavigate, useSearchParams } from 'react-router'
-import { AREAS, includesAge, type Activity, type Area, type Content } from '../../../shared/content.ts'
+import { AREAS, includesAge, type Activity, type Area, type ContentAnswer } from '../../../shared/content.ts'
 import { ageText, monthsText, uncovered } from '../../../shared/coverage.ts'
 import type { ProfileAnswer } from '../../../shared/profile.ts'
-import { Gap, NO_VIDEO, NOTHING_FETCHED } from '../../components/Gaps.tsx'
+import { Gap, NO_VIDEO, nothingFetched } from '../../components/Gaps.tsx'
 import { LinkedSources } from '../../components/LinkedSources.tsx'
 import { Page, Problem, titleMeta } from '../../components/Page.tsx'
 import { OutsideLink, SourceLine } from '../../components/Sources.tsx'
@@ -34,7 +34,8 @@ export default function Ideas() {
  * `?age=` is a number of months or "all"; without it the baby's current age is used. `?area=` is a
  * key of AREAS. Anything else is ignored.
  */
-function Chosen({ content: { activities, links }, age }: { content: Content; age: ProfileAnswer['age'] }) {
+function Chosen({ content, age }: { content: ContentAnswer; age: ProfileAnswer['age'] }) {
+  const { activities, links } = content
   const [query] = useSearchParams()
   const navigate = useNavigate()
   // Before birth, the newborn ideas are the ones to read.
@@ -50,7 +51,7 @@ function Chosen({ content: { activities, links }, age }: { content: Content; age
   const gaps = uncovered(activities)
 
   return (
-    <Page title={screen.title} cited={items.map(({ source }) => source)}>
+    <Page title={screen.title} cited={items.map(({ source }) => source)} fetching={content.fetching}>
       <h2>{months === null ? ALL_AGES : `At ${monthsText(months)}`}</h2>
       <p className="muted">
         {!age && (
@@ -93,7 +94,7 @@ function Chosen({ content: { activities, links }, age }: { content: Content; age
           </Link>
         ))}
       </nav>
-      {!activities.length && <Gap text={NOTHING_FETCHED} />}
+      {!activities.length && <Gap text={nothingFetched(content)} />}
       {activities.length > 0 && gaps && <Gap text={`The sources used have no ideas for these ages: ${gaps}.`} />}
       {items.length > 0 && !items.some((item) => item.videoUrl) && <Gap text={NO_VIDEO} />}
       {items.map((item) => (

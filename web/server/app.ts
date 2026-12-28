@@ -3,6 +3,7 @@ import path from 'node:path'
 import { serveStatic } from '@hono/node-server/serve-static'
 import { Hono, type Context } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
+import type { ContentAnswer, FetchStatus } from '../shared/content.ts'
 import { cspHash, type Gate } from './gate.ts'
 import { loadProfile, readProfile, saveProfile, withAge } from './profile.ts'
 import { refusal } from './requests.ts'
@@ -15,8 +16,12 @@ export interface AppOptions extends ServerContext {
   screens: Screen[]
   /** Folder with the built client. Left out in development, where Vite serves it. */
   clientDir?: string
-  /** The preview's door. Without it there is no sign-in, and only this computer is answered. */
+  /** The preview's door. Without it there is no sign-in. */
   gate?: Gate
+  /** Answers under any name: the app was opened to the network with --host. Otherwise only this computer is answered. */
+  anyHost?: boolean
+  /** How the preview's fetching is going. Changed in place while it runs. */
+  fetching?: FetchStatus
 }
 
 /** Scripts and styles come from files, except for the few scripts that the build puts into the page. */
@@ -29,7 +34,10 @@ function pagePolicy(clientDir?: string) {
   )
 }
 
-export function createApp({ screens, clientDir, gate, ...context }: AppOptions) {
+/** No page has such an address. It asks for a file that is not there, or for one outside the folder. */
+const NOT_A_PAGE = /[.\\]|%(?:00|2e|2f|5c)/i
+
+export function createApp({ screens, clientDir, gate, anyHost, fetching, ...context }: AppOptions) {
   const { db, content, today } = context
   const app = new Hono()
   const policy = pagePolicy(clientDir)
@@ -51,7 +59,7 @@ export function createApp({ screens, clientDir, gate, ...context }: AppOptions) 
 
   // The order of the next three matters: nothing below them is reached by a request they stop.
   app.use(async (c, next) => {
-    const why = refusal(c, gate !== undefined)
+    const why = refusal(c, gate !== undefined, anyHost)
     return why ? c.text(why, 403) : next()
   })
 
@@ -71,7 +79,7 @@ export function createApp({ screens, clientDir, gate, ...context }: AppOptions) 
     saveProfile(db, read.profile)
     return c.json(withAge(read.profile, today()))
   })
-  app.get('/api/content', (c) => c.json(content))
+  app.get('/api/content', (c) => c.json<ContentAnswer>({ ...content, ...(fetching && { fetching }) }))
 
   for (const { name, server } of screens) {
     const api = new Hono()
@@ -84,6 +92,7 @@ export function createApp({ screens, clientDir, gate, ...context }: AppOptions) 
   if (clientDir) {
     app.use(serveStatic({ root: clientDir }))
     app.get('/assets/*', (c) => c.notFound())
+    app.get('*', (c, next) => (NOT_A_PAGE.test(c.req.path) ? Promise.resolve(c.notFound()) : next()))
     app.get('*', serveStatic({ root: clientDir, path: 'index.html' }))
   }
   return app

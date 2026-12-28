@@ -123,6 +123,12 @@ test('nothing for this age says so', async () => {
   expect(text()).toContain('No Movement ideas for 4 months yet.')
 })
 
+// tests/test_ideas.py: test_no_content_at_all
+test('no content at all says so', async () => {
+  await open('/ideas', null, {})
+  expect(text()).toContain('No ideas yet.')
+})
+
 test('an idea opens to its steps, video, source and date', async () => {
   await open('/ideas?area=language')
   const idea = within(screen.getByRole('article'))
@@ -141,6 +147,8 @@ test('no video or player where there is none, samples are labelled, and content 
   expect(text()).toContain('The sources used link no video for what is shown here.')
   expect(document.querySelector('iframe, video, embed, object, b')).toBeNull()
   expect(screen.getAllByText('Sample, not medical advice')).toHaveLength(1)
+  // Seen before the idea is opened.
+  expect(screen.getByText('Sample, not medical advice').closest('summary')).toBeTruthy()
   expect(text()).toContain('<b>a</b>')
 })
 

@@ -1,7 +1,7 @@
 import { execFileSync, spawnSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
-import { expect, test } from 'vitest'
+import { expect, onTestFinished, test, vi } from 'vitest'
 import { loadContent } from '../../server/content.ts'
 import { defaultDataDir } from '../../server/start.ts'
 import type { Content } from '../../shared/content.ts'
@@ -96,10 +96,12 @@ test('running again refreshes everything and keeps ids', async () => {
   const { run, content, files } = dataFolder()
   await run()
   const before = content().milestones.map(({ id }) => id)
+  const activityIds = content().activities.map(({ id }) => id)
   expect(await run({ [MILESTONES_URL]: milestonesPage(['2 months', '4 months', '5 months']) }, [HSE_SITE], LATER)).toBe(true)
   const { milestones, activities } = content()
   expect(milestones).toHaveLength(12)
   expect(milestones.map(({ id }) => id)).toEqual(expect.arrayContaining(before))
+  expect(activities.map(({ id }) => id)).toEqual(activityIds)
   expect(new Set(activities.map(({ source }) => source.fetched))).toEqual(new Set([LATER]))
   await run({ [MILESTONES_URL]: milestonesPage(['2 months', '4 months'], '!') })
   expect(content().milestones.every(({ title }) => title.endsWith('!'))).toBe(true)
@@ -230,6 +232,52 @@ test('the app shows what was fetched, with the words that the terms ask for', as
     fetched: DAY,
     attribution: 'Source: MedlinePlus, National Library of Medicine',
   })
+})
+
+// tests/test_sources.py: test_refreshing_again_does_not_double_anything_and_a_failure_keeps_each_part
+test('running again doubles nothing from the NHS and MedlinePlus, and a failure keeps each part', async () => {
+  const { run, content } = dataFolder()
+  const sites = [NHS_SITE, MEDLINE_SITE, HSE_SITE]
+  const ids = () => [...content().activities, ...content().notes].map(({ id }) => id)
+  expect(await run({}, sites)).toBe(true)
+  const before = ids()
+  expect(before).toHaveLength(7)
+  expect(await run({}, sites, LATER)).toBe(true)
+  expect(ids()).toEqual(before)
+  const changed = '<html><body>New</body></html>'
+  expect(await run({ [NHS_URL]: changed, [MEDLINE_URL]: changed }, sites, LATER)).toBe(false)
+  expect(ids()).toEqual(before)
+})
+
+// tests/test_update.py: test_the_command_writes_to_the_given_data_folder
+test.each([
+  ['--data-dir', ['--data-dir', '/given'], { APP_DATA_DIR: '/other' }, '/given'],
+  ['APP_DATA_DIR', [], { APP_DATA_DIR: '/given' }, '/given'],
+  ['neither', [], { APP_DATA_DIR: '' }, defaultDataDir],
+])('the command writes to the folder of the app, and ends with an error if a source failed: %s', async (_, args, env, folder) => {
+  const exit = vi.spyOn(process, 'exit').mockReturnValue(undefined as never)
+  onTestFinished(() => {
+    vi.doUnmock('../../update/run.ts')
+    vi.unstubAllEnvs()
+    vi.restoreAllMocks()
+    vi.resetModules()
+  })
+  for (const [name, value] of Object.entries(env)) vi.stubEnv(name, value)
+  vi.spyOn(process, 'argv', 'get').mockReturnValue(['node', 'update.ts', ...args])
+  for (const [isComplete, code] of [[true, 0], [false, 1]] as const) {
+    vi.resetModules()
+    const run = vi.fn(() => Promise.resolve(isComplete))
+    vi.doMock('../../update/run.ts', () => ({ update: run }))
+    await import('../../scripts/update.ts')
+    expect(run.mock.calls).toEqual([[folder]])
+    expect(exit).toHaveBeenLastCalledWith(code)
+  }
+})
+
+test('the command says which options there are, and asks no site', () => {
+  const { status, stdout } = spawnSync(process.execPath, ['scripts/update.ts', '--help'], { cwd: web, encoding: 'utf8' })
+  expect([status, stdout]).toEqual([0, expect.stringContaining('--data-dir')])
+  expect(stdout).not.toContain('Fetching')
 })
 
 test('the command refuses an unknown option, before it asks any site', () => {

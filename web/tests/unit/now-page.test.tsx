@@ -28,7 +28,10 @@ test('it shows this age, the next few and how to help, each with its source', as
   await opened.born(5)
   const { text } = await show()
   expect(sections().map(titles)).toEqual([['Title cur'], ['Title next1', 'Title next2', 'Title next3'], ['Title fits']])
-  const [expected, , ideas] = sections()
+  const [expected, ahead, ideas] = sections()
+  // Beside each item, not only at the end of the page.
+  expect(ahead!.textContent).toContain('Source: Publisher next1, fetched 1 December 2026')
+  expect(ideas!.textContent).toContain('Source: Publisher fits, fetched 1 December 2026')
   expect(expected!.textContent).toContain('Movement · 4–6 months')
   expect(expected!.textContent).toContain('Source: Publisher cur, fetched 1 December 2026')
   expect(ideas!.textContent).toContain('Step for fits')
@@ -120,6 +123,15 @@ test('it reassures only in the words of a source and never gives a verdict', asy
   expect(again.text()).toContain('Source: Publisher calm')
   expect(again.text()).not.toContain('For later.')
   expect(again.text()).not.toMatch(VERDICTS)
+})
+
+// tests/test_sources.py: test_the_sources_age_words_are_shown_instead_of_a_range
+test('the age is shown in the words of the source', async () => {
+  opened = await openWith({ milestones: [milestone('a', 24, 36, { age_label: 'By 3 years' })] })
+  await opened.born(30)
+  const { text } = await show()
+  expect(text()).toContain('By 3 years')
+  expect(text()).not.toContain('24–36 months')
 })
 
 test('samples are labelled', async () => {

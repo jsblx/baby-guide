@@ -4,7 +4,9 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import { addExamples, EXAMPLE_NAME } from '../../server/examples.ts'
 import { createGate } from '../../server/gate.ts'
 import { isPreview, readPreviewSettings } from '../../server/preview-settings.ts'
+import { loadProfile } from '../../server/profile.ts'
 import { start } from '../../server/start.ts'
+import { currentAge } from '../../shared/ages.ts'
 import type { ProfileAnswer } from '../../shared/profile.ts'
 import viteConfig from '../../vite.config.ts'
 import { openApp } from './test-app.ts'
@@ -53,6 +55,9 @@ describe('before the code', () => {
     const { ask, saveProfile, cookie } = await openPreview()
     await expectLocked(await saveProfile({ name: 'X', birthDate: '', dueDate: '' }))
     await expectLocked(await ask('POST', '/api/profile'))
+    await expectLocked(await ask('DELETE', '/api/memories/1'))
+    const memories = await ask('GET', '/api/memories', { Cookie: await cookie() })
+    expect(((await memories.json()) as { entries: object[] }).entries).toHaveLength(4)
     const answer = await ask('GET', '/api/profile', { Cookie: await cookie() })
     expect(((await answer.json()) as ProfileAnswer).name).toBe(EXAMPLE_NAME)
   })
@@ -66,7 +71,7 @@ describe('before the code', () => {
       await expectLocked(answer)
     }
     await expectLocked(await ask('POST', '/'))
-    for (const value of ['', 'wrong', CODE]) {
+    for (const value of ['', 'wrong', CODE, 'é', '%E9']) {
       await expectLocked(await ask('GET', '/now', { Cookie: `preview_session_1=${value}` }))
     }
   })
@@ -143,6 +148,18 @@ test('requests from other sites are refused', async () => {
   }
   expect(await (await ask('GET', '/api/profile', { Cookie })).text()).not.toContain('Changed')
   expect((await saveProfile(sent, { Host: TAILNET, Origin: `https://${TAILNET}`, Cookie })).status).toBe(200)
+})
+
+// tests/test_preview.py: test_the_age_is_right_on_any_day, test_every_screen_has_made_up_data
+test.each(['2027-01-01', '2027-07-31', '2028-02-29', '2026-12-28'])('the made-up baby is about six months old on %s', async (day) => {
+  const { context, screens } = await openApp()
+  addExamples({ ...context, today: () => day }, screens)
+  const { birthDate } = loadProfile(context.db)
+  expect(currentAge(birthDate, null, day)?.months).toBe(6)
+  const days = context.db.prepare('SELECT happened_on FROM memories_entry').all().map((row) => row.happened_on as string)
+  expect(days).toHaveLength(4)
+  // None before the birth or still to come.
+  for (const happened of days) expect(birthDate! < happened && happened <= day, happened).toBe(true)
 })
 
 describe('settings', () => {

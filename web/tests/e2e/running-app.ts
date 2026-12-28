@@ -3,10 +3,12 @@ import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { createServer, type AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { test as base, expect, type Page } from '@playwright/test'
 
 export const web = path.resolve(import.meta.dirname, '../..')
 export const CODE = 'test-code-42'
+const noSources = pathToFileURL(path.join(import.meta.dirname, 'no-sources.ts')).href
 
 async function freePort(): Promise<number> {
   const probe = createServer().listen(0, '127.0.0.1')
@@ -51,11 +53,16 @@ export const test = base.extend<Fixtures>({
       void [APP_DATA_DIR, PREVIEW]
       const home = path.join(folder, 'home')
       mkdirSync(home, { recursive: true })
+      const previewEnv = {
+        PATH: env.PATH, HOME: home, TMPDIR: folder, PREVIEW: '1', PREVIEW_CODE: CODE, PORT: String(port),
+        // A preview fetches by itself, but never from the real sources in a test.
+        NODE_OPTIONS: `--import=${noSources}`,
+      }
       const child = spawn(
         process.execPath,
         [script, ...(preview ? [] : ['--port', String(port), '--data-dir', path.join(folder, 'data')]), ...args],
         {
-          env: preview ? { PATH: env.PATH, HOME: home, TMPDIR: folder, PREVIEW: '1', PREVIEW_CODE: CODE, PORT: String(port) } : env,
+          env: preview ? previewEnv : env,
           stdio: ['ignore', 'pipe', 'pipe'],
         },
       )
@@ -65,11 +72,14 @@ export const test = base.extend<Fixtures>({
         await ended
       })
       let output = ''
+      // The address it is bound to: this computer only, though no test asks for that.
+      const started = new RegExp(` is running at http://127\\.0\\.0\\.1:${port}\\n.*\\n`)
       const running = new Promise<void>((resolve, reject) => {
         for (const stream of [child.stdout, child.stderr]) {
           stream.on('data', (chunk: Buffer) => {
             output += chunk.toString()
-            if (/ is running at .*\n.*\n/.test(output)) resolve()
+            if (started.test(output)) resolve()
+            else if (/ is running at .*\n.*\n/.test(output)) reject(new Error(`Not on 127.0.0.1 only:\n${output}`))
           })
         }
         void ended.then(() => reject(new Error(`The app ended:\n${output}`)))

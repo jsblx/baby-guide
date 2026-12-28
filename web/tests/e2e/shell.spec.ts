@@ -11,6 +11,10 @@ for (const colorScheme of ['light', 'dark'] as const) {
     const { origin } = await start()
     await page.goto(origin)
     await expect(page).toHaveURL(`${origin}/now`)
+    // Set up for a phone, under the app's name when it is put on the home screen.
+    const meta = (name: string) => page.locator(`meta[name="${name}"]`)
+    await expect(meta('viewport')).toHaveAttribute('content', /width=device-width.*viewport-fit=cover/)
+    await expect(meta('apple-mobile-web-app-title')).toHaveAttribute('content', APP_NAME)
     const bar = page.getByRole('navigation', { name: 'Screens' })
     await expect(bar.getByRole('link')).toHaveText(SCREENS)
     for (const title of SCREENS) {
