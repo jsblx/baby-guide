@@ -1,0 +1,11 @@
+<article class="card memory">
+  <h2>${title}</h2>
+  <p class="muted"><time datetime="${happened_on}">${day}</time></p>
+  <p class="memory-age">${age}</p>
+  <p class="memory-note">${note}</p>
+  ${milestone}
+  <p class="memory-actions">
+    <a href="/memories/${id}/edit" aria-label="Edit ${title}">Edit</a>
+    <a class="memory-delete" href="/memories/${id}/delete" aria-label="Delete ${title}">Delete</a>
+  </p>
+</article>
