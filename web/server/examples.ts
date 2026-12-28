@@ -4,7 +4,7 @@ import { hasProfile, loadProfile, saveProfile } from './profile.ts'
 import type { Screen, ServerContext } from './screens.ts'
 
 export const EXAMPLE_NAME = 'Robin (example)'
-export const EXAMPLE_MONTHS = 5
+export const EXAMPLE_MONTHS = 6
 
 /**
  * Fills a preview's database with a made-up baby and what each screen adds to it. Each part is added

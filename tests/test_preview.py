@@ -1,3 +1,4 @@
+import contextlib
 import http.client
 import os
 import socket
@@ -8,7 +9,7 @@ import tempfile
 import threading
 import time
 import unittest
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 from unittest import mock
 from urllib.parse import urlencode
@@ -79,6 +80,40 @@ class ExamplesTest(AppTestCase):
             preview.add_examples(self.app)
             self.assertIn(name or "Your baby", self.text("/now"))
             self.assertNotIn(preview.BABY_NAME, self.text("/now"))
+
+
+class StartTest(unittest.TestCase):
+    """Every start of the preview, also over what an earlier one kept."""
+
+    def start(self, environ):
+        with mock.patch.dict(os.environ, environ, clear=True), mock.patch("builtins.print"):
+            with mock.patch.object(server, "make_server"), mock.patch.object(preview, "start_fetch"):
+                server.main([])
+
+    def test_every_start_has_a_made_up_baby_of_six_months(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        data = Path(folder.name) / "preview-data"
+        today = date.today()
+        # Kept from an earlier preview: a baby of three weeks and a memory of then.
+        App(data)
+        with contextlib.closing(sqlite3.connect(data / "app.db")) as conn, conn:
+            conn.execute(
+                "INSERT INTO profile (id, name, birth_date) VALUES (1, ?, ?)",
+                (preview.BABY_NAME, (today - timedelta(days=21)).isoformat()),
+            )
+            conn.execute(
+                "INSERT INTO memories_entry (title, happened_on, note) VALUES ('Old', ?, '')",
+                (today.isoformat(),),
+            )
+        self.start({"PREVIEW": "1", "PREVIEW_CODE": CODE, "PORT": "8123", "HOME": folder.name})
+        with contextlib.closing(sqlite3.connect(data / "app.db")) as conn:
+            birth = date.fromisoformat(conn.execute("SELECT birth_date FROM profile").fetchone()[0])
+            memories = conn.execute("SELECT title, happened_on FROM memories_entry").fetchall()
+        self.assertEqual(6, preview.Profile("", birth).age(today).months)
+        self.assertEqual({memory[0] for memory in preview.MEMORIES}, {title for title, _ in memories})
+        for _, day in memories:
+            self.assertTrue(birth.isoformat() < day <= today.isoformat(), day)
 
 
 class GateTest(AppTestCase):
