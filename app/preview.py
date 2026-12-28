@@ -7,14 +7,19 @@ Used only when the environment has ``PREVIEW=1``. It then also needs:
 * ``PREVIEW_CODE``: the code to type before anything is shown.
 
 A private Tailscale address forwards to that port.
+
+At every start the official sources are fetched into that data folder in the
+background (see ``start_fetch``); the app answers meanwhile.
 """
 
 import base64
 import hashlib
 import hmac
 import ipaddress
+import logging
 import os
 import secrets
+import threading
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from pathlib import Path
@@ -23,8 +28,9 @@ from urllib.parse import parse_qs
 from app import db
 from app.ages import add_months
 from app.application import SHARED_STATIC
-from app.profile import Profile, save_profile
-from app.web import TEMPLATES, Response, Safe, redirect, render
+from app.profile import Profile, load_profile, save_profile
+from app.update import run
+from app.web import TEMPLATES, FetchStatus, Response, Safe, redirect, render
 
 HOST = "127.0.0.1"
 MAX_FORM = 4096  # nobody has signed in yet, so read no more than a code needs
@@ -35,7 +41,7 @@ TAILSCALE_NETWORKS = (
 )
 
 BABY_NAME = "Robin (example)"
-BABY_MONTHS = 5
+BABY_MONTHS = 6
 MAX_TICKS = 3
 # Title, days ago, note, and whether to link the first ticked milestone.
 MEMORIES = (
@@ -44,6 +50,14 @@ MEMORIES = (
     ("A proud moment", 40, "Made-up example: a memory linked to a milestone.", True),
     ("First giggle", 12, "Made-up example: the dog sneezed, and that was very funny.", False),
 )
+
+FETCHING = (
+    "Fetching milestones and ideas from official health sources. This takes about two minutes. "
+    "They appear here by themselves."
+)
+TRY_AGAIN = "Restart the preview to try again."
+
+log = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -144,22 +158,84 @@ def add_examples(app, today=None):
                 return
             birth = add_months(today, -BABY_MONTHS) - timedelta(days=10)
             save_profile(conn, Profile(BABY_NAME, birth, None))
-            reached = [m for m in app.content.milestones if m.age.start <= BABY_MONTHS][:MAX_TICKS]
             conn.executemany(
-                "INSERT INTO milestones_tick (milestone_id, ticked_on, title) VALUES (?, ?, ?)",
+                "INSERT INTO memories_entry (title, happened_on, note) VALUES (?, ?, ?)",
                 [
-                    (item.id, (today - timedelta(days=40 - 15 * index)).isoformat(), item.title)
-                    for index, item in enumerate(reached)
+                    (title, (today - timedelta(days=ago)).isoformat(), note)
+                    for title, ago, note, _ in MEMORIES
                 ],
             )
-            linked = reached[0].id if reached else None
-            conn.executemany(
-                "INSERT INTO memories_entry (title, happened_on, note, milestone_id)"
-                " VALUES (?, ?, ?, ?)",
-                [
-                    (title, (today - timedelta(days=ago)).isoformat(), note, linked if link else None)
-                    for title, ago, note, link in MEMORIES
-                ],
-            )
+            _add_ticks(conn, app.content.milestones, today)
     finally:
         conn.close()
+
+
+def add_example_ticks(app, today=None):
+    """Add the made-up ticks once there are milestones, if nobody changed the examples."""
+    conn = db.connect(app.database)
+    try:
+        with conn:
+            _add_ticks(conn, app.content.milestones, today or date.today())
+    finally:
+        conn.close()
+
+
+def _add_ticks(conn, milestones, today):
+    reached = [item for item in milestones if item.age.start <= BABY_MONTHS][:MAX_TICKS]
+    if not reached or load_profile(conn).name != BABY_NAME:
+        return
+    title, _, note, _ = next(memory for memory in MEMORIES if memory[3])
+    # Linking the memory marks the ticks as added, so ones taken away stay away.
+    linked = conn.execute(
+        "UPDATE memories_entry SET milestone_id = ?"
+        " WHERE title = ? AND note = ? AND milestone_id IS NULL"
+        " AND NOT EXISTS (SELECT 1 FROM milestones_tick)",
+        (reached[0].id, title, note),
+    )
+    if not linked.rowcount:
+        return
+    conn.executemany(
+        "INSERT INTO milestones_tick (milestone_id, ticked_on, title) VALUES (?, ?, ?)",
+        [
+            (item.id, (today - timedelta(days=40 - 15 * index)).isoformat(), item.title)
+            for index, item in enumerate(reached)
+        ],
+    )
+
+
+def start_fetch(app, **options):
+    """Fetch the official sources in the background and show each as it arrives.
+
+    ``options`` are for ``app.update.run.update``. Returns the thread.
+    """
+    app.fetch_status = FetchStatus(FETCHING, running=True)
+    # A daemon: stopping the preview does not wait for the sources.
+    thread = threading.Thread(target=_fetch, args=(app, options), name="fetch", daemon=True)
+    thread.start()
+    return thread
+
+
+def _fetch(app, options):
+    failed = []
+
+    def report(site, error):
+        if error is None:
+            app.load_content()
+            add_example_ticks(app)
+        else:
+            failed.append(site.name)
+            app.fetch_status = FetchStatus(f"{FETCHING} {_failure(failed)}", running=True)
+
+    try:
+        complete = run.update(app.data_dir, report=report, **options)
+    except Exception:  # whatever it is, the app goes on and says so
+        log.exception("Fetching the official sources stopped")
+        complete = False
+    text = "" if complete else f"{_failure(failed)} {TRY_AGAIN}"
+    app.fetch_status = FetchStatus(text)
+
+
+def _failure(names):
+    if not names:
+        return "Fetching from the official health sources failed."
+    return f"Could not fetch from: {'; '.join(names)}."

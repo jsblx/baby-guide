@@ -28,7 +28,7 @@ def show(request):
     return request.page(
         name=profile.name or "Your baby",
         age=age.text if age else "Add a birth date or due date to see the age.",
-        missing=_missing(request.content, months),
+        missing=_missing(request, months),
         guide=SCREEN.fragment("ask.html") if months is None else _guide(request, months),
         links=views.links_section(request.content.links),
     )
@@ -72,9 +72,10 @@ def _guide(request, months):
     )
 
 
-def _missing(content, months):
+def _missing(request, months):
+    content = request.content
     if not (content.milestones or content.activities or content.notes):
-        return views.notice(views.NOTHING_FETCHED)
+        return views.nothing_fetched(request)
     if months is not None and months > views.LAST_MONTH:
         return views.notice("This app is meant for birth to 3 years: content for older children is incomplete.")
     return ""

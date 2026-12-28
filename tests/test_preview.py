@@ -40,7 +40,7 @@ class ExamplesTest(AppTestCase):
         preview.add_examples(self.app)
         now = self.text("/now")
         self.assertIn(preview.BABY_NAME, now)
-        self.assertIn("5 months, ", now)
+        self.assertIn("6 months, ", now)
         memories = self.text("/memories")
         for title, _, note, _ in preview.MEMORIES:
             self.assertIn(title, memories)
@@ -63,7 +63,7 @@ class ExamplesTest(AppTestCase):
                 conn = sqlite3.connect(app.database)
                 self.addCleanup(conn.close)
                 birth = date.fromisoformat(conn.execute("SELECT birth_date FROM profile").fetchone()[0])
-                self.assertEqual(5, preview.Profile("", birth).age(day).months)
+                self.assertEqual(6, preview.Profile("", birth).age(day).months)
                 first = conn.execute(
                     "SELECT min(happened_on) FROM memories_entry"
                 ).fetchone()[0]
@@ -216,10 +216,12 @@ class SettingsTest(unittest.TestCase):
                 with mock.patch.object(server, "App") as app, mock.patch("builtins.print"):
                     with mock.patch.object(server, "make_server") as make:
                         with mock.patch.object(preview, "add_examples") as add:
-                            server.main([])
+                            with mock.patch.object(preview, "start_fetch") as fetch:
+                                server.main([])
                 app.assert_called_once_with(server.DEFAULT_DATA_DIR)
                 make.assert_called_once_with(app.return_value, "127.0.0.1", 8000, None)
                 add.assert_not_called()
+                fetch.assert_not_called()
 
 
 class RunTest(unittest.TestCase):
@@ -241,7 +243,12 @@ class RunTest(unittest.TestCase):
             "HOME": str(home),
             "APP_DATA_DIR": str(real),
             "PYTHONUNBUFFERED": "1",
+            # Nothing listens there: every fetch fails at once, on this computer.
+            "http_proxy": "http://127.0.0.1:9",
+            "https_proxy": "http://127.0.0.1:9",
         }
+        for name in ("no_proxy", "NO_PROXY", "HTTP_PROXY", "HTTPS_PROXY"):
+            environ.pop(name, None)
         # Options must not open the preview to the network or to real data.
         command = [sys.executable, "-m", "app", "--host", "0.0.0.0", "--data-dir", str(real)]
         process = subprocess.Popen(
@@ -258,6 +265,13 @@ class RunTest(unittest.TestCase):
         self.assertEqual(303, status)
         cookie = headers["Set-Cookie"].split(";")[0]
         self.assertIn(preview.BABY_NAME, ask(port, "GET", "/now", headers={"Cookie": cookie})[2])
+        # The first pages come while the sources are still being asked.
+        for path in ("/now", "/milestones", "/ideas"):
+            status, headers, page = ask(port, "GET", path, headers={"Cookie": cookie})
+            self.assertEqual(200, status)
+            self.assertIn("Fetching milestones and ideas from official health sources", page)
+            self.assertNotIn("python3 -m app.update", page)
+            self.assertIn("Refresh", headers)
         self.assertTrue((home / "preview-data" / "app.db").is_file())
         self.assertFalse(real.exists())
 

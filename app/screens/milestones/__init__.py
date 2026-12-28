@@ -38,7 +38,7 @@ def show(request):
         summary=_summary(items, ticks, months),
         jump=jump,
         gone=_gone(request, items),
-        missing=_missing(items, notes, months),
+        missing=_missing(request, months),
         notes=join(views.note_card(note) for note in notes),
         links=views.links_section(request.content.links),
         groups=join(
@@ -101,10 +101,11 @@ def _summary(items, ticks, months):
     return " · ".join(parts)
 
 
-def _missing(items, notes, months):
+def _missing(request, months):
     """What to say about ages the sources have no milestones for."""
-    if not items and not notes:
-        return views.notice(views.NOTHING_FETCHED)
+    items = request.content.milestones
+    if not items and not request.content.notes:
+        return views.nothing_fetched(request)
     said = []
     gaps = views.uncovered(items)
     if gaps:
