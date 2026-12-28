@@ -1,0 +1,61 @@
+{
+  "format": 1,
+  "links": [
+    {
+      "id": "link-cdc-milestones",
+      "name": "CDC (United States)",
+      "title": "Milestone checklists by age",
+      "url": "https://www.cdc.gov/act-early/resources/milestones-checklist-by-age.html",
+      "reason": "The site refuses automated access and its terms have not been read."
+    },
+    {
+      "id": "link-cdc-videos",
+      "name": "CDC (United States)",
+      "title": "Milestones in Action: photos and videos",
+      "url": "https://www.cdc.gov/act-early/milestones-in-action/index.html",
+      "reason": "The site refuses automated access and its terms have not been read."
+    },
+    {
+      "id": "link-who-motor",
+      "name": "World Health Organization",
+      "title": "Motor development milestones",
+      "url": "https://www.who.int/tools/child-growth-standards/standards/motor-development-milestones",
+      "reason": "No open licence is marked on this page."
+    },
+    {
+      "id": "link-unicef",
+      "name": "UNICEF Parenting",
+      "title": "Child development",
+      "url": "https://www.unicef.org/parenting/child-development",
+      "reason": "Its terms forbid reuse without written permission."
+    },
+    {
+      "id": "link-zero-to-three",
+      "name": "Zero to Three",
+      "title": "Home page",
+      "url": "https://www.zerotothree.org/",
+      "reason": "Its terms allow only personal, noncommercial use without written permission."
+    },
+    {
+      "id": "link-healthychildren",
+      "name": "HealthyChildren.org (American Academy of Pediatrics)",
+      "title": "Ages and stages",
+      "url": "https://www.healthychildren.org/English/ages-stages/Pages/default.aspx",
+      "reason": "No terms allowing reuse were found."
+    },
+    {
+      "id": "link-cps",
+      "name": "Canadian Paediatric Society",
+      "title": "Caring for Kids",
+      "url": "https://caringforkids.cps.ca/",
+      "reason": "No terms allowing reuse were found."
+    },
+    {
+      "id": "link-nhs-best-start",
+      "name": "NHS (England)",
+      "title": "Best Start in Life",
+      "url": "https://www.nhs.uk/best-start-in-life/",
+      "reason": "Not covered by the NHS open licence; its own terms reserve all rights."
+    }
+  ]
+}

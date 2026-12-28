@@ -14,8 +14,9 @@ from unittest import mock
 from urllib.parse import urlencode
 
 from app import config, preview, server
+from app.application import App
 from app.server import make_server
-from tests.support import FORM, AppTestCase
+from tests.support import FORM, SAMPLES, AppTestCase
 
 ROOT = Path(__file__).resolve().parent.parent
 CODE = "test-code-42"
@@ -34,6 +35,8 @@ def ask(port, method, path, body=None, headers=None):
 
 class ExamplesTest(AppTestCase):
     def test_every_screen_has_made_up_data(self):
+        # The app ships no milestones to tick, so the made-up ones of the tests are used.
+        self.app = App(self.data_dir, content_dir=SAMPLES)
         preview.add_examples(self.app)
         now = self.text("/now")
         self.assertIn(preview.BABY_NAME, now)
@@ -44,6 +47,13 @@ class ExamplesTest(AppTestCase):
             self.assertIn("Made-up example", note)
         self.assertNotIn("Before birth", memories)
         self.assertIn("2 done", self.text("/milestones"))
+
+    def test_with_nothing_fetched_the_preview_says_so_and_ticks_nothing(self):
+        preview.add_examples(self.app)
+        page = self.text("/milestones")
+        self.assertIn("Nothing has been fetched from a health source yet", page)
+        self.assertNotIn("Sample", page)
+        self.assertNotIn(" done", page)
 
     def test_the_age_is_right_on_any_day(self):
         for day in (date(2027, 1, 1), date(2027, 7, 31), date(2028, 2, 29), date(2026, 12, 28)):

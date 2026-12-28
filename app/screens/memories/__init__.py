@@ -3,7 +3,9 @@
 import re
 from datetime import date
 
+from app import views
 from app.ages import current_age
+from app.screens.milestones import source_line
 from app.web import Safe, Screen, join, redirect
 
 SCREEN = Screen(title="Memories", order=30)
@@ -20,10 +22,14 @@ def show(request):
         "SELECT * FROM memories_entry ORDER BY happened_on DESC, id DESC"
     ).fetchall()
     notice = NOTICES.get(request.query.get("done"))
+    content = request.content
+    fetched = content.milestones or content.activities or content.notes
     return request.page(
         notice=_notices("saved", [notice] if notice else []),
         hint=SCREEN.fragment("hint.html") if rows and birth is None else "",
         items=join(_item(request, row, birth) for row in rows) or SCREEN.fragment("empty.html"),
+        missing="" if fetched else views.notice(views.NOTHING_FETCHED),
+        links=views.links_section(content.links),
     )
 
 
@@ -158,6 +164,8 @@ def _age_then(birth, happened_on):
 def _item(request, row, birth):
     linked = row["milestone_id"]
     milestone = next((m for m in request.content.milestones if m.id == linked), None)
+    if milestone:
+        request.cite(milestone.source)
     return SCREEN.fragment(
         "item.html",
         id=row["id"],
@@ -170,6 +178,7 @@ def _item(request, row, birth):
             "milestone.html",
             title=milestone.title,
             label="Sample, not medical information" if milestone.sample else "",
+            source=source_line(milestone.source),
         ) if milestone else "",
     )
 
@@ -179,6 +188,8 @@ def _notices(kind, texts):
 
 
 def _form_page(request, values, row=None, errors=()):
+    # The list holds every milestone's title.
+    request.cite(*(item.source for item in request.content.milestones))
     options = [("", "None")]
     options += [
         (item.id, f"{item.title} (sample)" if item.sample else item.title)

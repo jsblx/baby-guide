@@ -6,6 +6,7 @@ used. ``?area=`` is a key of ``AREAS``. Anything else is ignored.
 
 from urllib.parse import urlencode
 
+from app import views
 from app.content import AREAS
 from app.web import Safe, Screen, join
 
@@ -33,13 +34,29 @@ def show(request):
         for item in activities
         if (months is None or item.age.includes(months)) and (area is None or item.area == area)
     ]
+    request.cite(*(item.source for item in items))
     return request.page(
+        missing=_missing(activities, items),
+        links=views.links_section(request.content.links),
         heading=_heading(baby, months, current),
         options=_options(months, oldest),
         area=area or "",
         chips=_chips(area, chosen),
         items=join(_item(item) for item in items) if items else _empty(months, area),
     )
+
+
+def _missing(activities, items):
+    """What to say when the sources have no ideas, or no video, for this."""
+    if not activities:
+        return views.notice(views.NOTHING_FETCHED)
+    said = []
+    gaps = views.uncovered(activities)
+    if gaps:
+        said.append(f"The sources used have no ideas for these ages: {gaps}.")
+    if items and not any(item.video_url for item in items):
+        said.append(views.NO_VIDEO)
+    return join(views.notice(text) for text in said)
 
 
 def _chosen_age(text, oldest):
@@ -107,8 +124,7 @@ def _item(item):
     video = ""
     if item.video_url:
         video = SCREEN.fragment("video.html", url=item.video_url)
-    start, end = item.age.start, item.age.end
-    ages = _months(start) if start == end else f"{start}–{end} months"
+    ages = views.age_text(item)
     return SCREEN.fragment(
         "item.html",
         title=item.title,
@@ -120,4 +136,5 @@ def _item(item):
         source_name=item.source.name,
         source_url=item.source.url,
         fetched=item.source.fetched.isoformat(),
+        extras=views.source_extras(item.source),
     )

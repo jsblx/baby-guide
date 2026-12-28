@@ -4,7 +4,7 @@ import logging
 from pathlib import Path
 from urllib.parse import unquote
 
-from app import db, screens as screens_package
+from app import db, screens as screens_package, views
 from app.content import CONTENT_DIR, load_content
 from app.web import TEMPLATES, Request, Response, Safe, join, redirect, render
 
@@ -95,7 +95,7 @@ class App:
         body = render(TEMPLATES / "error.html", message=message)
         return self.shell(message, body, None, status)
 
-    def shell(self, title, body, screen, status=200):
+    def shell(self, title, body, screen, status=200, cited=()):
         """Put ``body`` inside the header and bottom bar every page shares."""
         tabs = join(
             render(
@@ -119,6 +119,7 @@ class App:
             TEMPLATES / "layout.html",
             title=title,
             body=body,
+            sources=views.sources_section(cited),
             tabs=tabs,
             assets=join(assets),
             screen=screen.slug if screen else "error",

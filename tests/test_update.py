@@ -1,6 +1,7 @@
 """The source updater. Every page here is made up; nothing touches the network."""
 
 import ast
+import json
 import re
 import tempfile
 import unittest
@@ -18,6 +19,7 @@ from app.update.readers import (
     CdcChecklist,
     HseActivities,
     HseMilestones,
+    NhsPage,
     Pick,
     ReadError,
     blocks,
@@ -170,7 +172,7 @@ class UpdateTest(unittest.TestCase):
         self.target = self.data / run.FOLDER / run.FILE
         self.said = []
 
-    def update(self, web=None, sites=(SECOND,), day=date(2026, 12, 28)):
+    def update(self, web=None, sites=(SECOND,), day=date(2025, 3, 14)):
         self.said = []
         return run.update(self.data, sites, fetcher(web or FakeWeb()), day, self.said.append)
 
@@ -190,7 +192,7 @@ class UpdateTest(unittest.TestCase):
         self.assertEqual("Up to 2 months. Your baby may:", first.description)
         self.assertEqual({(0, 2), (2, 4)}, {(m.age.start, m.age.end) for m in content.milestones})
         for item in content.milestones + content.activities:
-            self.assertEqual(("Second source", "2026-12-28"), (item.source.name, item.source.fetched.isoformat()))
+            self.assertEqual(("Second source", "2025-03-14"), (item.source.name, item.source.fetched.isoformat()))
             self.assertFalse(item.sample)
         self.assertEqual({MILESTONES_URL}, {m.source.url for m in content.milestones})
         self.assertEqual({ACTIVITIES_URL}, {a.source.url for a in content.activities})
@@ -249,11 +251,11 @@ class UpdateTest(unittest.TestCase):
         self.update()
         before = {item.id for item in self.fetched().milestones}
         changed = milestones_page("2 months", "4 months", "5 months")
-        self.assertTrue(self.update(FakeWeb({MILESTONES_URL: changed}), day=date(2027, 1, 5)))
+        self.assertTrue(self.update(FakeWeb({MILESTONES_URL: changed}), day=date(2025, 3, 21)))
         content = self.fetched()
         self.assertEqual(12, len(content.milestones))
         self.assertLess(before, {item.id for item in content.milestones})
-        self.assertEqual({date(2027, 1, 5)}, {a.source.fetched for a in content.activities})
+        self.assertEqual({date(2025, 3, 21)}, {a.source.fetched for a in content.activities})
         self.update(FakeWeb({MILESTONES_URL: milestones_page("2 months", "4 months", mark="!")}))
         self.assertTrue(all(m.title.endswith("!") for m in self.fetched().milestones))
         self.assertEqual([self.target], list(self.target.parent.iterdir()))
@@ -335,35 +337,47 @@ class UpdateTest(unittest.TestCase):
         self.assert_said("source name must be text")
         self.assertEqual([self.target], list(self.target.parent.iterdir()))
 
-    def test_the_first_source_is_preferred(self):
-        web = FakeWeb()
-        self.assertTrue(self.update(web, TWO))
-        self.assertNotIn(MILESTONES_URL, web.asked)
-        self.assertEqual({"First source"}, {m.source.name for m in self.fetched().milestones})
+    def names(self):
+        content = self.fetched()
+        return {item.source.name for item in (*content.milestones, *content.activities)}
 
-    def test_a_refusal_is_reported_respected_and_the_next_source_used(self):
+    def test_every_source_is_used_and_saved_together(self):
+        self.assertTrue(self.update(sites=TWO))
+        self.assertEqual({"First source", "Second source"}, self.names())
+        self.assertEqual(12, len(self.fetched().milestones))
+        self.assertEqual([self.target], list(self.target.parent.iterdir()))
+
+    def test_a_refusal_is_reported_respected_and_the_other_sources_still_used(self):
         web = FakeWeb({"https://first.example/robots.txt": 403})
-        self.assertTrue(self.update(web, TWO))
+        self.assertFalse(self.update(web, TWO))
         self.assertEqual(
             ["https://first.example/robots.txt"],
             [url for url in web.asked if "first.example" in url],
         )
         self.assert_said("FAILED, First source", "first.example refuses automated access", "HTTP 403")
-        self.assertEqual({"Second source"}, {m.source.name for m in self.fetched().milestones})
+        self.assertEqual({"Second source"}, self.names())
 
-    def test_a_later_source_never_replaces_content_from_an_earlier_one(self):
+    def test_a_source_that_fails_keeps_its_own_content_while_the_others_refresh(self):
+        self.update(sites=TWO)
+        self.assertFalse(self.update(FakeWeb({CDC_URL: 500}), TWO, day=date(2025, 3, 21)))
+        self.assert_said("HTTP 500", "Kept the last good content from First source.")
+        fetched = {item.source.name: item.source.fetched for item in self.fetched().milestones}
+        self.assertEqual({"First source": date(2025, 3, 14), "Second source": date(2025, 3, 21)}, fetched)
+        self.assertEqual(12, len(self.fetched().milestones))
+
+    def test_when_every_source_fails_the_file_is_left_untouched(self):
         self.update(sites=TWO)
         good = self.target.read_bytes()
-        web = FakeWeb({CDC_URL: 500})
-        self.assertFalse(self.update(web, TWO))
+        broken = FakeWeb({CDC_URL: 500, MILESTONES_URL: 500})
+        self.assertFalse(self.update(broken, TWO, day=date(2025, 3, 21)))
         self.assertEqual(good, self.target.read_bytes())
-        self.assertNotIn(MILESTONES_URL, web.asked)
-        self.assert_said("HTTP 500", "which is from First source", str(self.target))
+        self.assert_said("Nothing was updated. The last good content was kept.")
 
-    def test_the_earlier_source_takes_over_when_it_works_again(self):
-        self.assertTrue(self.update(FakeWeb({CDC_URL: 500}), TWO))
+    def test_a_source_joins_when_it_works_again(self):
+        self.assertFalse(self.update(FakeWeb({CDC_URL: 500}), TWO))
+        self.assert_said("There is no content from First source yet.")
         self.assertTrue(self.update(sites=TWO))
-        self.assertEqual({"First source"}, {m.source.name for m in self.fetched().milestones})
+        self.assertEqual({"First source", "Second source"}, self.names())
 
     def test_when_every_source_fails_the_reasons_are_given(self):
         self.assertFalse(self.update(FakeWeb({CDC_URL: 500, MILESTONES_URL: 500}), TWO))
@@ -376,7 +390,7 @@ class UpdateTest(unittest.TestCase):
         shipped = load_content(CONTENT_DIR)
         self.assertEqual(len(shipped.milestones) + 8, len(app.content.milestones))
         body = app.handle("GET", "/milestones").body.decode()
-        for text in ("Wave 4 months Frien", "Second source", MILESTONES_URL, "2026-12-28"):
+        for text in ("Wave 4 months Frien", "Second source", MILESTONES_URL, "2025-03-14"):
             self.assertIn(text, body)
         self.assertIn("Spoon in a tin", app.handle("GET", "/ideas").body.decode())
 
@@ -651,6 +665,16 @@ class HseMilestonesReaderTest(unittest.TestCase):
         for text in ("<p>Watch how your baby:</p>" + bullets("roll"), "<p>From week 6 on they can roll.</p>"):
             with self.subTest(text), self.assertRaisesRegex(ReadError, "not known to be about"):
                 self.read(text)
+
+    def test_the_listed_milestone_pages_accept_an_age_range_in_months_before_a_milestone(self):
+        pages = [entry for site in SITES for entry in site.pages if isinstance(entry, HseMilestones)]
+        self.assertEqual(4, len(pages))
+        sentence = "Between 3 and 5 months your baby may hum."
+        intro = "<p>Between 3 and 5 months your baby may:</p>" + bullets("hum")
+        for entry in pages:
+            with self.subTest(entry.url):
+                self.assertEqual([sentence], self.titles(f"<p>{sentence}</p>", openings=entry.openings))
+                self.assertEqual(["Hum"], self.titles(intro, openings=entry.openings))
 
     def test_a_pages_own_wording_is_accepted_only_when_its_code_is_listed(self):
         intro = "<p>Your toddler may be able to wave a:</p>" + bullets("spoon")
@@ -951,8 +975,8 @@ class FetcherTest(unittest.TestCase):
 
 
 class SourceListTest(unittest.TestCase):
-    def test_cdc_comes_first_and_every_address_is_https(self):
-        self.assertEqual("cdc", SITES[0].key)
+    def test_the_nhs_comes_first_cdc_is_not_fetched_and_every_address_is_https(self):
+        self.assertEqual(["nhs", "medlineplus", "hse"], [site.key for site in SITES])
         self.assertEqual(len(SITES), len({site.key for site in SITES}))
         for site in SITES:
             for entry in site.pages:
@@ -961,29 +985,76 @@ class SourceListTest(unittest.TestCase):
     def test_every_chosen_section_is_listed_once(self):
         for site in SITES:
             for entry in site.pages:
-                if isinstance(entry, HseActivities):
+                if isinstance(entry, (HseActivities, NhsPage)):
                     with self.subTest(entry.url):
                         self.assertTrue(entry.take)
                         codes = [pick.code for pick in entry.take]
                         self.assertEqual(len(codes), len(set(codes)))
                         self.assertFalse(set(codes) & {pick.code for pick in entry.leave})
 
+    def test_no_recorded_hse_code_is_lost(self):
+        """Codes cannot be proofread, so tests/fixtures/hse_codes.json records them."""
+        text = (Path(__file__).parent / "fixtures" / "hse_codes.json").read_text(encoding="utf-8")
+        recorded = json.loads(text)
+        self.assertEqual(10, len(recorded))
+        entries = {entry.url: entry for site in SITES for entry in site.pages}
+        lost = []
+        for url, lists in recorded.items():
+            for name, codes in lists.items():
+                listed = getattr(entries.get(url), name, ())
+                listed = {getattr(pick, "code", pick) for pick in listed}
+                lost += [f"{code} from {name} of {url}" for code in codes if code not in listed]
+        self.assertEqual([], lost)
+        milestones = [lists for lists in recorded.values() if "openings" in lists]
+        self.assertEqual(4, len(milestones))
+        for lists in milestones:
+            self.assertIn("09d6ac12c081", lists["openings"])
+
+    def test_every_chosen_nhs_section_has_its_ages(self):
+        entries = [entry for site in SITES for entry in site.pages if isinstance(entry, NhsPage)]
+        self.assertEqual(3, len(entries))
+        for pick in (pick for entry in entries for pick in entry.take):
+            with self.subTest(pick.heading):
+                self.assertLessEqual(pick.ages[0], pick.ages[1])
+
+    def test_the_source_list_is_plain_text_in_short_lines_without_dates(self):
+        text = Path(sources.__file__).read_text(encoding="utf-8")
+        self.assertTrue(text.isascii())
+        for number, line in enumerate(text.splitlines(), 1):
+            with self.subTest(line=number):
+                self.assertLessEqual(len(line), 100)
+                self.assertNotRegex(line, r"\b20\d\d-\d\d-\d\d\b")
+
     def test_the_source_list_holds_no_wording_of_a_source(self):
-        """Every text in it is an address, a name, a code or a label of ours."""
+        """Every text in it is an address, a name, a code, a label of ours, what a
+        source's terms require to be said, or a heading of the NHS, whose licence
+        allows it."""
         ours = re.compile(
             r"[0-9a-f]{12}|https://[\w./-]+|[a-z0-9/.-]+|movement|language|social|cognitive"
             r"|(talking|social), \d+-\d+ months, (part|aside) \d+|warning signs|tips guess "
+            r"|NHS website|MedlinePlus, National Library of Medicine"
+            r"|Source: MedlinePlus, National Library of Medicine"
+            r"|Information from the NHS website, as at \{date:%d%m%y\}"
+            r"|Information from the NHS website is licensed under the Open Government Licence v3\.0"
+            r"|Written for people who live in England\."
+            r"|"  # nothing required
             r"|CDC, Learn the Signs\. Act Early\. \(United States\)"
             r"|HSE, Health Service Executive \(Ireland\)"
         )
         module = ast.parse(Path(sources.__file__).read_text(encoding="utf-8"))
+        nhs = [entry for site in SITES for entry in site.pages if isinstance(entry, NhsPage)]
+        headings = {pick.heading for entry in nhs for pick in (*entry.take, *entry.leave)}
         for node in ast.walk(ast.Module(module.body[1:], [])):  # not the docstring
-            if isinstance(node, ast.Constant) and isinstance(node.value, str):
+            if isinstance(node, ast.Constant) and isinstance(node.value, str) and node.value not in headings:
                 self.assertRegex(node.value, rf"\A(?:{ours.pattern})\Z")
-        label = re.compile(r"(talking|social), \d+-\d+ months, (part|aside) \d+|warning signs|tips guess \d+")
+        label = re.compile(
+            r"(talking|social), \d+-\d+ months, (part|aside) \d+|warning signs|tips guess \d+"
+        )
         # Only this form, so that nobody labels a section with its heading.
         for site in SITES:
             for entry in site.pages:
+                if isinstance(entry, NhsPage):
+                    continue
                 for field in ("take", "tips", "leave"):
                     for pick in getattr(entry, field, ()):
                         self.assertRegex(pick.label, rf"\A(?:{label.pattern})\Z")

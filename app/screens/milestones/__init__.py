@@ -1,10 +1,13 @@
 """The Milestones screen: a checklist in age order, with ticks kept by date."""
 
+import json
+from dataclasses import asdict
 from datetime import date
 from itertools import groupby
 from urllib.parse import quote
 
-from app.content import AREAS
+from app import views
+from app.content import AREAS, Source
 from app.web import Safe, Screen, join, redirect
 
 SCREEN = Screen(title="Milestones", order=20)
@@ -16,9 +19,14 @@ GROUP_LABELS = {"earlier": "Earlier", "now": "Now", "ahead": "Ahead"}
 def show(request):
     months = born_months(request.profile())
     items = request.content.milestones
+    notes = request.content.notes
     ticks = load_ticks(request.db, items)
-    groups = [(ages, list(found)) for ages, found in groupby(items, key=lambda item: item.age)]
-    states = [age_state(ages, months) for ages, _ in groups]
+    groups = [
+        (key, list(found))
+        for key, found in groupby(items, key=lambda item: (item.age, item.age_label))
+    ]
+    states = [age_state(ages, months) for (ages, _), _ in groups]
+    request.cite(*(item.source for item in (*items, *notes)))
     # Where "#now" lands: this age, or else the next one listed.
     here = next((states.index(state) for state in ("now", "ahead") if state in states), None)
     jump = ""
@@ -29,17 +37,20 @@ def show(request):
         ask="" if months is not None else SCREEN.fragment("ask.html"),
         summary=_summary(items, ticks, months),
         jump=jump,
-        gone=_gone(request.db, items),
+        gone=_gone(request, items),
+        missing=_missing(items, notes, months),
+        notes=join(views.note_card(note) for note in notes),
+        links=views.links_section(request.content.links),
         groups=join(
             SCREEN.fragment(
                 "group.html",
                 anchor=Safe(' id="now"') if index == here else "",
-                ages=age_text(ages),
+                ages=views.age_text(found[0]),
                 state=state or "none",
                 label=GROUP_LABELS.get(state, ""),
                 items=join(_item(item, ticks.get(item.id)) for item in found),
             )
-            for index, ((ages, found), state) in enumerate(zip(groups, states))
+            for index, ((_, found), state) in enumerate(zip(groups, states))
         ),
     )
 
@@ -49,7 +60,8 @@ def tick(request):
     # Ticking twice (a double tap, an old page) keeps the first date.
     return _change(
         request,
-        "INSERT INTO milestones_tick (milestone_id, ticked_on, title) VALUES (:id, :today, :title)"
+        "INSERT INTO milestones_tick (milestone_id, ticked_on, title, source)"
+        " VALUES (:id, :today, :title, :source)"
         " ON CONFLICT (milestone_id) DO NOTHING",
     )
 
@@ -64,7 +76,12 @@ def _change(request, sql):
     item = next((item for item in request.content.milestones if item.id == wanted), None)
     if item is None:
         return request.app.error(404, "That milestone is not in the list")
-    values = {"id": item.id, "today": date.today().isoformat(), "title": item.title}
+    values = {
+        "id": item.id,
+        "today": date.today().isoformat(),
+        "title": item.title,
+        "source": _keep_source(item.source),
+    }
     request.db.execute(sql, values)
     return redirect(item_link(item))
 
@@ -84,20 +101,51 @@ def _summary(items, ticks, months):
     return " · ".join(parts)
 
 
-def _gone(conn, items):
+def _missing(items, notes, months):
+    """What to say about ages the sources have no milestones for."""
+    if not items and not notes:
+        return views.notice(views.NOTHING_FETCHED)
+    said = []
+    gaps = views.uncovered(items)
+    if gaps:
+        said.append(f"The sources used have no milestone list for these ages: {gaps}.")
+    if months is not None and months > views.LAST_MONTH:
+        said.append("This app is meant for birth to 3 years: content for older children is incomplete.")
+    return join(views.notice(text) for text in said)
+
+
+def _gone(request, items):
     """The ticks whose milestone is no longer listed, so none vanishes unsaid."""
     listed = {item.id for item in items}
-    rows = conn.execute("SELECT * FROM milestones_tick ORDER BY ticked_on, title")
-    gone = [
-        SCREEN.fragment(
-            "gone_item.html",
-            title=row["title"] or "A milestone (its wording was not kept)",
-            day=day_text(date.fromisoformat(row["ticked_on"])),
+    rows = request.db.execute("SELECT * FROM milestones_tick ORDER BY ticked_on, title")
+    gone = []
+    for row in rows:
+        if row["milestone_id"] in listed:
+            continue
+        source = _kept_source(row["source"])
+        if source:
+            request.cite(source)
+        gone.append(
+            SCREEN.fragment(
+                "gone_item.html",
+                title=row["title"] or "A milestone (its wording was not kept)",
+                day=day_text(date.fromisoformat(row["ticked_on"])),
+                source=source_line(source) if source else SCREEN.fragment("no_source.html"),
+            )
         )
-        for row in rows
-        if row["milestone_id"] not in listed
-    ]
     return SCREEN.fragment("gone.html", items=join(gone)) if gone else ""
+
+
+def _keep_source(source):
+    """A source as text, to stay with a tick after its milestone is gone."""
+    return json.dumps({**asdict(source), "fetched": source.fetched.isoformat()})
+
+
+def _kept_source(text):
+    if not text:
+        return None
+    values = json.loads(text)
+    return Source(**{**values, "fetched": date.fromisoformat(values["fetched"])})
 
 
 def _item(item, ticked_on):
@@ -139,11 +187,15 @@ def age_state(ages, months):
 def load_ticks(conn, items):
     """``{milestone id: date it was ticked}``
 
-    A tick from before titles were kept takes its title from ``items``.
+    A tick from before titles or sources were kept takes them from ``items``.
     """
     conn.executemany(
         "UPDATE milestones_tick SET title = ? WHERE milestone_id = ? AND title IS NULL",
         [(item.title, item.id) for item in items],
+    )
+    conn.executemany(
+        "UPDATE milestones_tick SET source = ? WHERE milestone_id = ? AND source IS NULL",
+        [(_keep_source(item.source), item.id) for item in items],
     )
     rows = conn.execute("SELECT milestone_id, ticked_on FROM milestones_tick")
     return {row["milestone_id"]: date.fromisoformat(row["ticked_on"]) for row in rows}
@@ -158,14 +210,7 @@ def item_link(item):
     return f"/{SCREEN.slug}#{_anchor(item)}"
 
 
-def age_text(ages):
-    if ages.start != ages.end:
-        return f"{ages.start}–{ages.end} months"
-    return f"{ages.start} month" if ages.start == 1 else f"{ages.start} months"
-
-
-def day_text(day):
-    return SCREEN.fragment("day.html", iso=day.isoformat(), text=f"{day.day} {day:%B %Y}")
+day_text = views.day_text
 
 
 def sample_label(item):
@@ -174,5 +219,9 @@ def sample_label(item):
 
 def source_line(source):
     return SCREEN.fragment(
-        "source.html", name=source.name, url=source.url, fetched=day_text(source.fetched)
+        "source.html",
+        name=source.name,
+        url=source.url,
+        fetched=day_text(source.fetched),
+        extras=views.source_extras(source),
     )

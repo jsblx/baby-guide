@@ -2,11 +2,14 @@
 
 import tempfile
 import unittest
+from pathlib import Path
 from urllib.parse import urlencode
 
 from app.application import App
 
 FORM = {"Content-Type": "application/x-www-form-urlencoded"}
+# Made-up placeholders, labelled as samples. The app itself ships none.
+SAMPLES = Path(__file__).parent / "fixtures" / "content"
 
 
 class AppTestCase(unittest.TestCase):

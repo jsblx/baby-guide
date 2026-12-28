@@ -8,10 +8,24 @@ from unittest import mock
 from app.ages import add_months
 from app.application import App
 from app.db import connect
-from tests.support import AppTestCase
+from tests.support import SAMPLES, AppTestCase
 
 # Words that would turn an unticked box into a verdict.
 VERDICTS = r"\b(diagnos\w*|delay\w*|behind|late|overdue|missed|abnormal|should)\b"
+
+
+def note(id, start, end, *body):
+    """A note from a source, such as its own words of reassurance."""
+    return {
+        "id": id,
+        "title": f"Note {id}",
+        "age_months": {"from": start, "to": end},
+        "body": list(body),
+        "source": {"name": f"Publisher {id}", "url": f"https://example.org/{id}", "fetched": "2026-12-01"},
+    }
+
+
+REASSURANCE = "Made-up source words: every baby differs, so talk to a doctor."
 
 
 def milestone(id, start, end, **extra):
@@ -28,10 +42,15 @@ def milestone(id, start, end, **extra):
 class ContentTestCase(AppTestCase):
     """The app with content of the test's own instead of the shipped files."""
 
-    def use(self, milestones=(), activities=()):
+    def use(self, milestones=(), activities=(), notes=()):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
-        data = {"format": 1, "milestones": list(milestones), "activities": list(activities)}
+        data = {
+            "format": 1,
+            "milestones": list(milestones),
+            "activities": list(activities),
+            "notes": list(notes),
+        }
         Path(folder.name, "test.json").write_text(json.dumps(data))
         self.app = App(self.data_dir, content_dir=folder.name)
 
@@ -199,11 +218,15 @@ class MilestonesTest(ContentTestCase):
         self.post("/milestones/tick", {"id": "a"})
         self.assertIn("1 done · 3 not ticked", self.page())
 
-    def test_it_reassures_and_never_gives_a_verdict(self):
+    def test_it_reassures_only_in_a_sources_words_and_never_gives_a_verdict(self):
         self.born(30)  # everything lies behind and nothing is ticked
         page = self.page()
-        self.assertIn("Every baby differs", page)
-        self.assertIn("talk to a doctor", page)
+        self.assertNotIn("talk to a doctor", page)  # the app writes no advice of its own
+        self.assertNotRegex(page.lower(), VERDICTS)
+        self.use(self.items, notes=[note("calm", 0, 36, REASSURANCE)])
+        page = self.page()
+        self.assertIn(REASSURANCE, page)
+        self.assertIn('href="https://example.org/calm"', page)
         self.assertNotRegex(page.lower(), VERDICTS)
 
     def test_no_content_still_gives_a_page(self):
@@ -211,7 +234,9 @@ class MilestonesTest(ContentTestCase):
         self.assertIn("No milestones are listed yet", self.page())
 
 
-class ShippedMilestonesTest(AppTestCase):
+class SampleMilestonesTest(AppTestCase):
     def test_samples_are_labelled(self):
+        self.app = App(self.data_dir, content_dir=SAMPLES)
         samples = sum(item.sample for item in self.app.content.milestones)
+        self.assertTrue(samples)
         self.assertEqual(samples, self.text("/milestones").count("Sample, not medical information"))

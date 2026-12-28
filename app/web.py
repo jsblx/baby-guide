@@ -106,6 +106,7 @@ class Request:
         self.params = {}
         self.query = self._first_values(query)
         self._db = None
+        self._cited = []
 
     @staticmethod
     def _first_values(encoded):
@@ -150,7 +151,14 @@ class Request:
     def profile(self):
         return load_profile(self.db)
 
+    def cite(self, *sources):
+        """Say where something shown on this page comes from.
+
+        Call it for everything from a source: the page lists them at its end.
+        """
+        self._cited += sources
+
     def page(self, template_name="template.html", status=200, **context):
         """Render a template of this screen inside the app's shell."""
         body = self.screen.fragment(template_name, **context)
-        return self.app.shell(self.screen.title, body, self.screen, status)
+        return self.app.shell(self.screen.title, body, self.screen, status, self._cited)

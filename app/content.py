@@ -2,8 +2,8 @@
 
 Every ``*.json`` file in ``app/content_data/`` is loaded when the app starts, as
 is every one in the data folder's ``content/`` (fetched by ``app.update``).
-Add a new file rather than growing someone else's. A file looks like this; both
-lists are optional::
+Add a new file rather than growing someone else's. A file looks like this; every
+list is optional::
 
     {
       "format": 1,
@@ -34,6 +34,24 @@ lists are optional::
           "sample": false,
           "source": {"name": "...", "url": "https://...", "fetched": "2026-12-28"}
         }
+      ],
+      "notes": [
+        {
+          "id": "another-unique-id",
+          "title": "Short title",
+          "age_months": {"from": 0, "to": 12},
+          "body": ["A paragraph.", ["A list entry", "Another one"]],
+          "source": {"name": "...", "url": "https://...", "fetched": "2026-12-28"}
+        }
+      ],
+      "links": [
+        {
+          "id": "another-unique-id",
+          "name": "Who publishes it",
+          "title": "What is there",
+          "url": "https://example.org/page",
+          "reason": "Why nothing is copied from it"
+        }
       ]
     }
 
@@ -42,7 +60,13 @@ lists are optional::
 * ``area``: one of ``AREAS`` below. Required for a milestone, optional for an
   activity.
 * ``source``: required on every item. ``fetched`` is the date (YYYY-MM-DD) the
-  item was read from ``url``.
+  item was read from ``url``. It may also have ``attribution`` (words the terms
+  require), ``licence`` (a sentence), ``licence_url`` and ``note``.
+* ``age_label``: optional, on a milestone, activity or note: the age in the
+  source's own words, shown instead of the range worked out from ``age_months``.
+* ``notes``: text shown for reading, not ticked or done.
+* ``links``: sources that are only linked to. Nothing is fetched from them, so
+  they have no date.
 * ``video_url`` and ``url`` must start with http:// or https://.
 * ``sample``: true marks a made-up placeholder; screens must label it as such.
 * ``id``: unique over all files. Screens may store it in the database, so never
@@ -78,6 +102,10 @@ class Source:
     name: str
     url: str
     fetched: date
+    attribution: str = ""
+    licence: str = ""
+    licence_url: str = ""
+    note: str = ""
 
 
 @dataclass(frozen=True)
@@ -98,6 +126,7 @@ class Milestone:
     source: Source
     description: str = ""
     sample: bool = False
+    age_label: str = ""
 
 
 @dataclass(frozen=True)
@@ -111,12 +140,34 @@ class Activity:
     video_url: Optional[str] = None
     description: str = ""
     sample: bool = False
+    age_label: str = ""
+
+
+@dataclass(frozen=True)
+class Note:
+    id: str
+    title: str
+    age: AgeRange
+    body: tuple  # paragraphs (str) and lists (tuple of str), in order
+    source: Source
+    age_label: str = ""
+
+
+@dataclass(frozen=True)
+class Link:
+    id: str
+    name: str
+    title: str
+    url: str
+    reason: str
 
 
 @dataclass(frozen=True)
 class Content:
     milestones: Tuple[Milestone, ...] = ()
     activities: Tuple[Activity, ...] = ()
+    notes: Tuple[Note, ...] = ()
+    links: Tuple[Link, ...] = ()
 
 
 def _require(condition, message):
@@ -157,15 +208,22 @@ def _age(value):
     return AgeRange(start, end)
 
 
-def _source(value):
-    _keys(value, ("name", "url", "fetched"))
-    fetched = _text(value["fetched"], "fetched")
-    _require(re.fullmatch(r"\d{4}-\d{2}-\d{2}", fetched), "fetched must be YYYY-MM-DD")
+def _day(value, field):
+    _text(value, field)
+    _require(re.fullmatch(r"\d{4}-\d{2}-\d{2}", value), f"{field} must be YYYY-MM-DD")
     try:
-        day = date.fromisoformat(fetched)
+        return date.fromisoformat(value)
     except ValueError:
-        raise ContentError("fetched is not a real date") from None
-    return Source(_text(value["name"], "source name"), _url(value["url"], "source url"), day)
+        raise ContentError(f"{field} is not a real date") from None
+
+
+def _source(value):
+    _keys(value, ("name", "url", "fetched"), ("attribution", "licence", "licence_url", "note"))
+    extras = {key: _text(value[key], key) for key in ("attribution", "licence", "note") if key in value}
+    if "licence_url" in value:
+        extras["licence_url"] = _url(value["licence_url"], "licence_url")
+    fetched = _day(value["fetched"], "fetched")
+    return Source(_text(value["name"], "source name"), _url(value["url"], "source url"), fetched, **extras)
 
 
 def _area(value):
@@ -185,11 +243,16 @@ def _common(item):
         "source": _source(item["source"]),
         "description": description,
         "sample": sample,
+        "age_label": _age_label(item),
     }
 
 
+def _age_label(item):
+    return _text(item["age_label"], "age_label") if "age_label" in item else ""
+
+
 def _milestone(item):
-    _keys(item, ("id", "title", "area", "age_months", "source"), ("description", "sample"))
+    _keys(item, ("id", "title", "area", "age_months", "source"), ("description", "sample", "age_label"))
     return Milestone(area=_area(item["area"]), **_common(item))
 
 
@@ -197,7 +260,7 @@ def _activity(item):
     _keys(
         item,
         ("id", "title", "age_months", "steps", "source"),
-        ("area", "video_url", "description", "sample"),
+        ("area", "video_url", "description", "sample", "age_label"),
     )
     steps = item["steps"]
     _require(isinstance(steps, list) and steps, "steps must be a non-empty list")
@@ -209,17 +272,44 @@ def _activity(item):
     )
 
 
+def _note(item):
+    _keys(item, ("id", "title", "age_months", "body", "source"), ("age_label",))
+    body = item["body"]
+    _require(isinstance(body, list) and body, "body must be a non-empty list")
+    parts = []
+    for part in body:
+        if isinstance(part, list):
+            _require(part, "a list in body must not be empty")
+            parts.append(tuple(_text(entry, "each list entry") for entry in part))
+        else:
+            parts.append(_text(part, "each paragraph"))
+    return Note(
+        _text(item["id"], "id"),
+        _text(item["title"], "title"),
+        _age(item["age_months"]),
+        tuple(parts),
+        _source(item["source"]),
+        _age_label(item),
+    )
+
+
+def _link(item):
+    _keys(item, ("id", "name", "title", "url", "reason"))
+    texts = [_text(item[key], key) for key in ("id", "name", "title")]
+    return Link(*texts, _url(item["url"], "url"), _text(item["reason"], "reason"))
+
+
 def load_content(directory=CONTENT_DIR, *more):
     """Read and check every content file. Items come youngest age first."""
-    loaded = {"milestones": [], "activities": []}
-    builders = {"milestones": _milestone, "activities": _activity}
+    builders = {"milestones": _milestone, "activities": _activity, "notes": _note, "links": _link}
+    loaded = {kind: [] for kind in builders}
     seen = {}
     paths = [path for folder in (directory, *more) for path in sorted(Path(folder).glob("*.json"))]
     for path in paths:
         where = path.name
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
-            _keys(data, ("format",), ("milestones", "activities"))
+            _keys(data, ("format",), tuple(builders))
             _require(data["format"] == FORMAT_VERSION, f"format must be {FORMAT_VERSION}")
             for kind, build in builders.items():
                 items = data.get(kind, [])
@@ -232,6 +322,7 @@ def load_content(directory=CONTENT_DIR, *more):
                     loaded[kind].append(item)
         except (ContentError, ValueError) as error:
             raise ContentError(f"{where}: {error}") from error
-    for items in loaded.values():
-        items.sort(key=lambda item: (item.age.start, item.age.end, item.id))
-    return Content(tuple(loaded["milestones"]), tuple(loaded["activities"]))
+    for kind, items in loaded.items():
+        if kind != "links":  # they keep the order they are listed in
+            items.sort(key=lambda item: (item.age.start, item.age.end, item.id))
+    return Content(**{kind: tuple(items) for kind, items in loaded.items()})
