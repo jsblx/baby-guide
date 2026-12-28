@@ -135,3 +135,9 @@ NOTHING_FETCHED = (
     "Nothing has been fetched from a health source yet. "
     "Run python3 -m app.update, then restart the app."
 )
+# In the preview, which fetches by itself and says at the top how that is going.
+NOTHING_HERE_YET = "There is nothing from a health source to show here yet."
+
+
+def nothing_fetched(request):
+    return notice(NOTHING_FETCHED if request.fetch_status is None else NOTHING_HERE_YET)

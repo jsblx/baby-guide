@@ -28,7 +28,7 @@ def show(request):
         notice=_notices("saved", [notice] if notice else []),
         hint=SCREEN.fragment("hint.html") if rows and birth is None else "",
         items=join(_item(request, row, birth) for row in rows) or SCREEN.fragment("empty.html"),
-        missing="" if fetched else views.notice(views.NOTHING_FETCHED),
+        missing="" if fetched else views.nothing_fetched(request),
         links=views.links_section(content.links),
     )
 

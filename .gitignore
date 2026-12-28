@@ -1,5 +1,6 @@
 # Personal data lives here. The repository is public: never commit it.
 /data/
+preview-data/
 *.db
 *.db-journal
 *.db-wal

@@ -8,6 +8,7 @@ is what ``fragment`` and ``join`` return. ``${app_name}`` is always available.
 import html
 import json
 import re
+from dataclasses import dataclass
 from pathlib import Path
 from string import Template
 from urllib.parse import parse_qs
@@ -16,6 +17,7 @@ from app import config, db
 from app.profile import load_profile
 
 TEMPLATES = Path(__file__).parent / "templates"
+REFRESH_SECONDS = 10  # how often a page reloads while content is being fetched
 
 
 class Safe(str):
@@ -43,6 +45,14 @@ class Response:
         self.body = body.encode("utf-8") if isinstance(body, str) else body
         self.status = status
         self.headers = {"Content-Type": content_type, **(headers or {})}
+
+
+@dataclass(frozen=True)
+class FetchStatus:
+    """How the preview's own fetching of content is going (see app/preview.py)."""
+
+    text: str = ""  # shown at the top of the main screens
+    running: bool = False
 
 
 def redirect(location):
@@ -97,6 +107,10 @@ class Request:
 
     def __init__(self, app, screen, method, path, query="", headers=None, body=b""):
         self.app = app
+        # Both can change while a page is made. The status is read first, so that
+        # a page without the last content still says that more is coming.
+        self.fetch_status = app.fetch_status
+        self.content = app.content
         self.screen = screen
         self.method = method
         self.path = path
@@ -140,10 +154,6 @@ class Request:
             self._db = None
 
     @property
-    def content(self):
-        return self.app.content
-
-    @property
     def data_dir(self):
         """Where personal data goes. Keep uploaded files under this folder."""
         return self.app.data_dir
@@ -161,4 +171,12 @@ class Request:
     def page(self, template_name="template.html", status=200, **context):
         """Render a template of this screen inside the app's shell."""
         body = self.screen.fragment(template_name, **context)
-        return self.app.shell(self.screen.title, body, self.screen, status, self._cited)
+        fetch = self.fetch_status
+        # Not on other pages: reloading a form would lose what was typed.
+        main = fetch is not None and self.screen.nav and template_name == "template.html"
+        if main and fetch.text:
+            body = join((render(TEMPLATES / "fetch_status.html", text=fetch.text), body))
+        response = self.app.shell(self.screen.title, body, self.screen, status, self._cited)
+        if main and fetch.running:
+            response.headers["Refresh"] = str(REFRESH_SECONDS)
+        return response

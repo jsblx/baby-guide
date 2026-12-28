@@ -151,8 +151,12 @@ def _count(data):
     return ", ".join(f"{len(data[kind])} {kind}" for kind in KINDS)
 
 
-def update(data_dir, sites=SITES, fetcher=None, today=None, say=print):
-    """Refresh the content. True if every site was refreshed."""
+def update(data_dir, sites=SITES, fetcher=None, today=None, say=print, report=None):
+    """Refresh the content. True if every site was refreshed.
+
+    With ``report`` the file is also saved after every site, not only at the end,
+    and then ``report(site, error)`` is called; ``error`` is None if it went well.
+    """
     fetcher = fetcher or Fetcher()
     today = today or date.today()
     data_dir = Path(data_dir)
@@ -161,14 +165,20 @@ def update(data_dir, sites=SITES, fetcher=None, today=None, say=print):
     previous = saved(target)
     combined = {kind: [] for kind in KINDS}
     fresh = 0
-    for site in sites:
+    for number, site in enumerate(sites, 1):
+        problem = None
         say(f"Fetching from {site.name} ...")
         try:
             data = collect(site, fetcher, today, say)
             check(data, target)
+            if report:
+                later = [of_site(previous, other) for other in sites[number:]]
+                parts = [combined, data, *later]
+                save({kind: [item for part in parts for item in part[kind]] for kind in KINDS}, target)
             fresh += 1
             say(f"Got {_count(data)} from {site.name}.")
         except (FetchError, ReadError, ContentError, OSError, ValueError) as error:
+            problem = error
             say(f"FAILED, {site.name}: {error}")
             data = of_site(previous, site)
             if any(data.values()):
@@ -177,6 +187,8 @@ def update(data_dir, sites=SITES, fetcher=None, today=None, say=print):
                 say(f"There is no content from {site.name} yet.")
         for kind in KINDS:
             combined[kind] += data[kind]
+        if report:
+            report(site, problem)
     nothing = "The last good content was kept." if target.exists() else "There is no fetched content yet."
     if not fresh:
         say(f"Nothing was updated. {nothing}")
@@ -188,7 +200,8 @@ def update(data_dir, sites=SITES, fetcher=None, today=None, say=print):
         say(f"Nothing was updated. {nothing}")
         return False
     say(f"Saved {_count(combined)} to {target}")
-    say("Restart the app to see them.")
+    if not report:
+        say("Restart the app to see them.")
     return fresh == len(sites)
 
 

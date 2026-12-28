@@ -36,7 +36,7 @@ def show(request):
     ]
     request.cite(*(item.source for item in items))
     return request.page(
-        missing=_missing(activities, items),
+        missing=_missing(request, items),
         links=views.links_section(request.content.links),
         heading=_heading(baby, months, current),
         options=_options(months, oldest),
@@ -46,10 +46,11 @@ def show(request):
     )
 
 
-def _missing(activities, items):
+def _missing(request, items):
     """What to say when the sources have no ideas, or no video, for this."""
+    activities = request.content.activities
     if not activities:
-        return views.notice(views.NOTHING_FETCHED)
+        return views.nothing_fetched(request)
     said = []
     gaps = views.uncovered(activities)
     if gaps:

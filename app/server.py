@@ -145,6 +145,8 @@ def main(argv=None):
     if args.host not in LOOPBACK_NAMES:
         print("Warning: there is no login. Anyone who can reach this address can see and change the data.")
     print(f"Data is kept in {app.data_dir}")
+    if gate is not None:
+        preview.start_fetch(app)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

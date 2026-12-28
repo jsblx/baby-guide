@@ -28,10 +28,16 @@ class App:
         self.data_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
         self.database = self.data_dir / "app.db"
         self.screens = screens_package.discover(package)
-        self.content = load_content(content_dir, self.data_dir / "content")
+        self.content_dir = content_dir
+        self.load_content()
+        self.fetch_status = None  # an app.web.FetchStatus while the preview fills itself
         features = [(db.CORE_FEATURE, db.CORE_MIGRATIONS)]
         features += [(screen.slug, screen.directory / "migrations") for screen in self.screens]
         db.migrate(self.database, features)
+
+    def load_content(self):
+        """Read the content files; requests already being answered keep what they had."""
+        self.content = load_content(self.content_dir, self.data_dir / "content")
 
     def handle(self, method, path, query="", headers=None, body=b""):
         """Answer one request with a :class:`Response`."""
