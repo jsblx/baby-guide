@@ -1,0 +1,62 @@
+.add,
+.cancel,
+.actions a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  border-radius: 0.6rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+.add { background: var(--accent); color: var(--accent-text); }
+.cancel { margin-top: 0.5rem; }
+
+.memory p { margin: 0.25rem 0; }
+.age { font-weight: 600; }
+.note { white-space: pre-line; }
+
+.memory .actions { display: flex; gap: 0.75rem; margin-top: 0.75rem; }
+.actions a { flex: 1; border: 1px solid var(--border); }
+.actions .delete { color: var(--danger); }
+.confirm { background: var(--danger); color: var(--surface); }
+
+/* One photo is shown whole; more of them are squares, two in a row. */
+.photos, .chosen { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+.photos { margin: 0.5rem 0; }
+.photos a { display: block; }
+.photos img, .chosen img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  background: var(--bg);
+  border-radius: 0.6rem;
+}
+.photos a:only-child { grid-column: 1 / -1; }
+.photos a:only-child img { aspect-ratio: 4 / 3; object-fit: contain; }
+
+.chosen { margin: 0 0 1rem; padding: 0; list-style: none; }
+.chosen button { margin-top: 0.25rem; background: none; border: 1px solid var(--border); color: var(--text); }
+.chosen .removed { opacity: 0.3; }
+
+/* The shared styles cover input only; these match it. */
+.form textarea, .form select {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 2.75rem;
+  margin-top: 0.25rem;
+  padding: 0.5rem 0.75rem;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 0.6rem;
+  font: inherit;
+  font-weight: 400;
+}
+.form textarea { resize: vertical; }
+
+/* Hides "No file chosen": the chosen photos are shown above it. */
+.form input[type="file"] { color: transparent; }
+.form input[type="file"]::file-selector-button { color: var(--text); }

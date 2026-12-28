@@ -1,0 +1,45 @@
+import { complaints, expect, expectGoodLayout, test } from './running-app.ts'
+
+test('a memory with photos is added, changed and deleted on a phone', async ({ page, start }, info) => {
+  const found = complaints(page)
+  const { origin } = await start()
+  await page.goto(`${origin}/memories`)
+  const picture = { name: 'photo.png', mimeType: 'image/png', buffer: await page.screenshot() }
+  // Whether a picture is really drawn, not only asked for.
+  const drawn = () => page.getByRole('img').evaluateAll((all) => all.map((image) => (image as HTMLImageElement).naturalWidth > 0))
+
+  await page.getByRole('link', { name: 'Add a memory' }).tap()
+  await page.getByLabel('Title').fill('First roll')
+  await page.getByLabel('Note').fill('On the mat.\nTwice!')
+  await page.getByLabel('Add photos').setInputFiles([picture, picture])
+  await expect.poll(drawn).toEqual([true, true])
+  await expectGoodLayout(page)
+  await page.screenshot({ path: info.outputPath('form.png'), fullPage: true })
+  await page.getByRole('button', { name: 'Save' }).tap()
+  await expect(page.getByRole('status')).toHaveText('Saved.')
+  await expect.poll(drawn).toEqual([true, true])
+  await expectGoodLayout(page)
+  await page.screenshot({ path: info.outputPath('list.png'), fullPage: true })
+
+  await page.getByRole('link', { name: 'Edit First roll' }).tap()
+  await page.getByRole('button', { name: 'Remove saved photo 1' }).tap()
+  await page.screenshot({ path: info.outputPath('edit.png'), fullPage: true })
+  await page.getByRole('button', { name: 'Save and delete 1 photo' }).tap()
+  await expect(page.getByRole('status')).toHaveText('Saved.')
+  await page.reload()
+  await expect.poll(drawn).toEqual([true])
+  await expect(page.getByText('On the mat.')).toHaveText('On the mat.\nTwice!', { useInnerText: true })
+  await page.screenshot({ path: info.outputPath('one-photo.png'), fullPage: true })
+
+  await page.getByRole('link', { name: 'Delete First roll' }).tap()
+  await expect(page.getByText('Its photo is deleted too.')).toBeVisible()
+  await expectGoodLayout(page)
+  await page.screenshot({ path: info.outputPath('delete.png'), fullPage: true })
+  await page.getByRole('link', { name: 'Keep it' }).tap()
+  await expect(page.getByRole('heading', { name: 'First roll' })).toBeVisible()
+  await page.getByRole('link', { name: 'Delete First roll' }).tap()
+  await page.getByRole('button', { name: 'Delete memory' }).tap()
+  await expect(page.getByRole('status')).toHaveText('Memory deleted.')
+  await expect(page.getByText('No memories yet.')).toBeVisible()
+  expect(found).toEqual([])
+})
