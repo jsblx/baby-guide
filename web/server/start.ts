@@ -2,7 +2,6 @@ import { lookup } from 'node:dns/promises'
 import { existsSync, mkdirSync, rmSync } from 'node:fs'
 import type { AddressInfo } from 'node:net'
 import path from 'node:path'
-import { parseArgs } from 'node:util'
 import { serve, type ServerType } from '@hono/node-server'
 import { APP_NAME } from '../shared/config.ts'
 import { today } from '../shared/dates.ts'
@@ -11,25 +10,17 @@ import { contentDir, loadContent } from './content.ts'
 import { CORE_FEATURE, coreMigrations, migrate, openDatabase } from './database.ts'
 import { addExamples } from './examples.ts'
 import { createGate } from './gate.ts'
+import { DEFAULT_PORT, defaultDataDir, HELP, readOptions } from './options.ts'
 import { fetchSources, newStatus, type Sources } from './preview-fetch.ts'
-import { CannotStart, isPreview, readPort, readPreviewSettings } from './preview-settings.ts'
+import { CannotStart } from './preview-settings.ts'
 import { findScreens, type ServerContext } from './screens.ts'
 
 const root = path.resolve(import.meta.dirname, '..')
-export const DEFAULT_PORT = 8020
-export const defaultDataDir = path.join(root, 'data')
 const pythonDataDir = path.resolve(root, '../data')
-const HOST = '127.0.0.1' // this computer only: there is no login
 
-export const HELP = `Run ${APP_NAME}.
+export { DEFAULT_PORT, defaultDataDir, HELP, readOptions }
 
-Options:
-  --host ADDRESS     address to listen on (default ${HOST}: this computer only)
-  --port PORT        default ${DEFAULT_PORT}
-  --data-dir FOLDER  folder for the database (default: APP_DATA_DIR, or else ${defaultDataDir})
-  --help             show this`
-
-/** The database file is the one of the Python app: app.db in the data folder. */
+/** The database file is the one of the earlier Python app too: app.db in the data folder. */
 export const databaseFile = (dataDir: string) => path.join(dataDir, 'app.db')
 
 /**
@@ -41,7 +32,7 @@ function forgetPreviewData(dataDir: string) {
   for (const suffix of ['', '-journal', '-wal', '-shm']) rmSync(databaseFile(dataDir) + suffix, { force: true })
 }
 
-/** Opens a data folder, a new one or one that this app or the Python app made. */
+/** Opens a data folder, a new one or one that this app or the earlier Python app made. */
 export async function openData(dataDir: string, today: () => string) {
   mkdirSync(dataDir, { recursive: true, mode: 0o700 })
   const content = loadContent(contentDir, path.join(dataDir, 'content'))
@@ -50,25 +41,6 @@ export async function openData(dataDir: string, today: () => string) {
   migrate(db, [{ name: CORE_FEATURE, migrations: coreMigrations }, ...screens])
   const context: ServerContext = { db, content, dataDir, today }
   return { context, screens }
-}
-
-export function readOptions(args: string[], env: NodeJS.ProcessEnv) {
-  // Wins over every option and APP_DATA_DIR: a preview never opens real data.
-  if (isPreview(env)) return { ...readPreviewSettings(env), host: HOST, apiOnly: false }
-  const { values } = parseArgs({
-    args,
-    options: {
-      host: { type: 'string', default: HOST },
-      port: { type: 'string', default: String(DEFAULT_PORT) },
-      'data-dir': { type: 'string', default: env.APP_DATA_DIR || defaultDataDir },
-      'api-only': { type: 'boolean', default: false },
-    },
-  })
-  const port = readPort(values.port)
-  if (!port) throw new CannotStart('--port must be a port number.')
-  // Without an address the server would listen on every one there is.
-  if (!values.host.trim()) throw new CannotStart('--host must be an address.')
-  return { host: values.host, port, dataDir: path.resolve(values['data-dir']), code: null, apiOnly: values['api-only'] }
 }
 
 interface StartOptions {

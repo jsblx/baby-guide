@@ -1,11 +1,8 @@
 # Sourced content
 
-The app loads every `*.json` file in `app/content_data/`, and in `content/`
-inside the data folder (written by `python3 -m app.update`), when it starts. A
-file that breaks a rule below stops the app, naming the file and item.
-
-The new version in `web/` reads the same format from `web/content/`, and from
-`content/` in its data folder, which `node web/scripts/update.ts` writes.
+The app loads every `*.json` file in `web/content/`, and in `content/` inside the
+data folder (written by `node web/scripts/update.ts`), when it starts. A file
+that breaks a rule below stops the app, naming the file and item.
 
     {
       "format": 1,
@@ -47,8 +44,8 @@ The new version in `web/` reads the same format from `web/content/`, and from
 (paragraphs, and lists of entries). `links` holds sources that are only linked
 to: `id`, `name`, `title`, `url` and `reason`. It takes no date.
 
-`app/content_data/` holds only `links.json`. Made-up samples for tests, none of
-them medical information, are in `tests/fixtures/content/`.
+`web/content/` holds only `links.json`. Made-up samples for tests, none of them
+medical information, are in `web/tests/samples/`.
 
 Every screen ends with "Sources on this page": name, link, fetch date and the
 credit its terms require.

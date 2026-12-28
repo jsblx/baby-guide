@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { isPreview, readPreviewSettings } from '../server/preview-settings.ts'
+import { asksForHelp, HELP, readOptions, toArgs } from '../server/options.ts'
 
 /**
  * The one command: installs what the app needs, builds it and starts it. It needs only Node.
@@ -16,9 +16,9 @@ const root = path.resolve(import.meta.dirname, '..')
 const { packageManager } = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8')) as { packageManager: string }
 const wanted = packageManager.replace('pnpm@', '')
 
-// What is installed and built gets neither the code nor the preview's settings.
-const { PREVIEW, PREVIEW_CODE, PORT, NODE_ENV, ...rest } = process.env
-void [PREVIEW, PREVIEW_CODE, PORT, NODE_ENV]
+// What is installed and built gets neither the code nor the settings of the app.
+const { PREVIEW, PREVIEW_CODE, PORT, NODE_ENV, APP_DATA_DIR, ...rest } = process.env
+void [PREVIEW, PREVIEW_CODE, PORT, NODE_ENV, APP_DATA_DIR]
 // CI: pnpm then never stops to ask.
 const env = { ...rest, CI: 'true' }
 
@@ -45,15 +45,21 @@ function findPnpm(): string[] {
   return local
 }
 
+const args = process.argv.slice(2)
+if (asksForHelp(args, process.env)) {
+  console.log(HELP)
+  process.exit()
+}
 try {
   // First, because this can fail in no time.
-  if (isPreview(process.env)) readPreviewSettings(process.env)
-  const [pnpm, ...args] = findPnpm()
-  run(pnpm!, [...args, 'install', '--frozen-lockfile', '--ignore-scripts'])
+  const options = readOptions(args, process.env)
+  const [pnpm, ...before] = findPnpm()
+  run(pnpm!, [...before, 'install', '--frozen-lockfile', '--ignore-scripts'])
   // Directly: a script of package.json would look for pnpm again.
   run(process.execPath, ['node_modules/@react-router/dev/bin.cjs', 'build'])
+  const { start } = await import('../server/start.ts')
+  await start(toArgs(options))
 } catch (error) {
   console.error(error instanceof Error ? error.message : error)
   process.exit(1)
 }
-await import('../server/main.ts')

@@ -208,7 +208,7 @@ test('deleting asks first', async () => {
   expect(screen.queryByRole('heading', { name: 'Memory 2' })).toBeNull()
 })
 
-// tests/test_memories.py: test_text_is_escaped_everywhere
+// carried-over/memories: test_text_is_escaped_everywhere
 test('text is never markup, also where a memory is changed or deleted', async () => {
   entries = [memory(1, { title: '<b>Title</b>', note: '</textarea><i>' })]
   open('/memories/1/edit')

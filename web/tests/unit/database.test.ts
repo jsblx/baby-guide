@@ -52,7 +52,7 @@ test('rebuilding a table keeps what refers to it, and broken references are refu
   expect(all('SELECT p FROM c')).toEqual([{ p: 1 }])
 })
 
-// tests/test_memories.py: test_a_database_from_before_this_screen_is_upgraded_and_keeps_its_profile
+// carried-over/memories: test_a_database_from_before_this_screen_is_upgraded_and_keeps_its_profile
 test('a database from before the screens is upgraded and keeps its profile', async () => {
   const dataDir = path.join(root, 'data')
   mkdirSync(dataDir)

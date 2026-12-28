@@ -234,7 +234,7 @@ test('the app shows what was fetched, with the words that the terms ask for', as
   })
 })
 
-// tests/test_sources.py: test_refreshing_again_does_not_double_anything_and_a_failure_keeps_each_part
+// carried-over/sources: test_refreshing_again_does_not_double_anything_and_a_failure_keeps_each_part
 test('running again doubles nothing from the NHS and MedlinePlus, and a failure keeps each part', async () => {
   const { run, content } = dataFolder()
   const sites = [NHS_SITE, MEDLINE_SITE, HSE_SITE]
@@ -249,7 +249,7 @@ test('running again doubles nothing from the NHS and MedlinePlus, and a failure 
   expect(ids()).toEqual(before)
 })
 
-// tests/test_update.py: test_the_command_writes_to_the_given_data_folder
+// carried-over/update: test_the_command_writes_to_the_given_data_folder
 test.each([
   ['--data-dir', ['--data-dir', '/given'], { APP_DATA_DIR: '/other' }, '/given'],
   ['APP_DATA_DIR', [], { APP_DATA_DIR: '/given' }, '/given'],

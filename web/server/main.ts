@@ -1,8 +1,8 @@
-import { isPreview } from './preview-settings.ts'
+import { asksForHelp } from './options.ts'
 import { HELP, start } from './start.ts'
 
 const args = process.argv.slice(2)
-if (args.includes('--help') && !isPreview(process.env)) {
+if (asksForHelp(args, process.env)) {
   console.log(HELP)
   process.exit()
 }

@@ -1,7 +1,6 @@
 import { execFileSync, spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
-import { request } from 'node:http'
-import { createServer, type AddressInfo } from 'node:net'
+import { existsSync } from 'node:fs'
+import type { AddressInfo } from 'node:net'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest'
 import { EXAMPLE_NAME } from '../../server/examples.ts'
@@ -11,15 +10,16 @@ import type { ContentAnswer } from '../../shared/content.ts'
 import { addDays, today } from '../../shared/dates.ts'
 import type { ProfileAnswer } from '../../shared/profile.ts'
 import viteConfig from '../../vite.config.ts'
+import { isIgnored } from './ignored.ts'
+import { freePort, makeBuild, raw, SECRET } from './real-server.ts'
 import { openApp } from './test-app.ts'
 import { tempFolder } from './temp-folder.ts'
 import { fakeWeb, PREVIEW_PAGES, PREVIEW_SITES } from './update-pages.ts'
 
 // What the app must never do: hand out other files, open itself to the network, or touch real data in
-// a preview. Each test names the one of the Python app (tests/) that held the same.
+// a preview. Each test names the one in carried-over/ that holds the same.
 
 const repository = path.resolve(import.meta.dirname, '../../..')
-const SECRET = 'the secret text'
 const CODE = 'test-code-42'
 
 beforeEach(() => void vi.spyOn(console, 'log').mockReturnValue())
@@ -27,38 +27,6 @@ afterEach(() => {
   vi.restoreAllMocks()
   vi.doUnmock('node:child_process')
 })
-
-async function freePort() {
-  const probe = createServer().listen(0, '127.0.0.1')
-  await new Promise((resolve) => probe.once('listening', resolve))
-  const { port } = probe.address() as AddressInfo
-  await new Promise((resolve) => probe.close(resolve))
-  return port
-}
-
-/** A build of its own, with a file beside it that nobody may read. */
-function makeBuild() {
-  const build = tempFolder()
-  const buildDir = path.join(build, 'client')
-  mkdirSync(path.join(buildDir, 'assets'), { recursive: true })
-  writeFileSync(path.join(buildDir, 'index.html'), '<title>the page</title>')
-  writeFileSync(path.join(buildDir, 'assets/app.js'), 'the script')
-  writeFileSync(path.join(build, 'secret.txt'), SECRET)
-  return buildDir
-}
-
-/** The address goes out exactly as written; fetch() and URL would tidy it up first. */
-const raw = (port: number, address: string, { method = 'GET', headers = {}, body = '' } = {}) =>
-  new Promise<{ status: number; body: string; cookie: string }>((resolve, reject) => {
-    const sent = request({ host: '127.0.0.1', port, path: address, method, headers, agent: false }, (answer) => {
-      let text = ''
-      answer.on('data', (chunk: Buffer) => (text += chunk.toString()))
-      answer.on('end', () =>
-        resolve({ status: answer.statusCode!, body: text, cookie: answer.headers['set-cookie']?.[0]?.split(';')[0] ?? '' }),
-      )
-    })
-    sent.on('error', reject).end(body)
-  })
 
 /** The app as it is started for real, only with a build and sources of the test's own. */
 async function started(env: NodeJS.ProcessEnv = {}, args: string[] = []) {
@@ -75,7 +43,7 @@ async function started(env: NodeJS.ProcessEnv = {}, args: string[] = []) {
 const normal = async (env: NodeJS.ProcessEnv = {}) =>
   started(env, ['--port', String(await freePort()), '--data-dir', path.join(tempFolder(), 'data')])
 
-// tests/test_shell.py: test_static_files_stay_inside_their_folder
+// carried-over/shell: test_static_files_stay_inside_their_folder
 test('static files stay inside their folder', async () => {
   // Without the sign-in code of a preview, behind which every address is refused.
   const { port } = await normal()
@@ -99,7 +67,7 @@ test('static files stay inside their folder', async () => {
   expect(await raw(port, '/assets/app.js')).toMatchObject(asset)
 })
 
-// tests/test_server.py: test_serves_pages_and_saves_over_http; tests/test_shell.py: test_unknown_pages_and_methods
+// carried-over/server: test_serves_pages_and_saves_over_http; carried-over/shell: test_unknown_pages_and_methods
 test('pages come over http, and only to be read', async () => {
   const { port } = await normal()
   expect(await raw(port, '/now')).toMatchObject({ status: 200, body: '<title>the page</title>' })
@@ -109,8 +77,8 @@ test('pages come over http, and only to be read', async () => {
 })
 
 describe('a normal start', () => {
-  // tests/test_server.py: test_listens_on_this_computer_only_by_default
-  // tests/test_preview.py: test_without_preview_nothing_changes
+  // carried-over/server: test_listens_on_this_computer_only_by_default
+  // carried-over/preview: test_without_preview_nothing_changes
   test.each([{}, { PREVIEW: '' }, { PREVIEW: '0' }])(
     'listens on this computer only, asks for no code, fetches nothing and adds no made-up data: %j',
     async (extra) => {
@@ -132,7 +100,7 @@ describe('a normal start', () => {
     })
   })
 
-  // The --host option of app/server.py: only who asks for it is on the network, and with a warning.
+  // The --host option: only who asks for it is on the network, and with a warning.
   test('opens to the network only when it is told to', async () => {
     expect(readOptions(['--host', '0.0.0.0'], {}).host).toBe('0.0.0.0')
     // Node takes an empty address for every address.
@@ -144,7 +112,7 @@ describe('a normal start', () => {
     expect((await save({ name: 'X', birthDate: '', dueDate: '' }, { ...named, Origin: 'http://evil.example' })).status).toBe(403)
   })
 
-  // tests/test_app_name.py: test_command_line_help_uses_the_name (tests/unit/app-name.test.tsx has the name)
+  // carried-over/app_name: test_command_line_help_uses_the_name (tests/unit/app-name.test.tsx has the name)
   test('says which options there are', () => {
     const { status, stdout } = spawnSync(process.execPath, ['server/main.ts', '--help'], {
       cwd: path.join(repository, 'web'), encoding: 'utf8', env: { PATH: process.env.PATH },
@@ -176,7 +144,7 @@ test('the dev command listens on this computer only', async () => {
   expect(settings.server.host).toBe('127.0.0.1')
 })
 
-// tests/test_preview.py: test_every_start_has_a_made_up_baby_of_six_months and
+// carried-over/preview: test_every_start_has_a_made_up_baby_of_six_months and
 // test_starts_on_this_computer_only_with_example_data
 test('a preview starts anew in its own folder, on this computer only, and fetches the sources', async () => {
   const home = tempFolder()
@@ -209,7 +177,7 @@ test('a preview starts anew in its own folder, on this computer only, and fetche
   })
 })
 
-// tests/test_generated_files.py, both tests
+// carried-over/generated_files, both tests
 describe.skipIf(!existsSync(path.join(repository, '.git')))('what builds and test runs make', () => {
   const git = (...args: string[]) => execFileSync('git', args, { cwd: repository, encoding: 'utf8' })
 
@@ -219,8 +187,6 @@ describe.skipIf(!existsSync(path.join(repository, '.git')))('what builds and tes
   })
 
   test.each(['build', '.react-router', 'test-results', 'playwright-report', 'node_modules'])('is ignored: %s', (folder) => {
-    const file = `web/${folder}/file`
-    // The setting leaves out the list of whoever runs this. It throws if the file is not ignored.
-    expect(git('-c', 'core.excludesFile=', 'check-ignore', '--no-index', file).trim()).toBe(file)
+    expect(isIgnored(`web/${folder}/file`)).toBe(true)
   })
 })

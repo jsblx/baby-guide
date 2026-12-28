@@ -8,7 +8,6 @@ preview-data/
 *.sqlite
 *.sqlite3
 
-__pycache__/
-*.pyc
-.pytest_cache/
+# Without a slash at the end: web/node_modules may be a link to a folder elsewhere.
+node_modules
 .DS_Store

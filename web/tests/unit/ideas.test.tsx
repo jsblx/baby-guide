@@ -123,7 +123,7 @@ test('nothing for this age says so', async () => {
   expect(text()).toContain('No Movement ideas for 4 months yet.')
 })
 
-// tests/test_ideas.py: test_no_content_at_all
+// carried-over/ideas: test_no_content_at_all
 test('no content at all says so', async () => {
   await open('/ideas', null, {})
   expect(text()).toContain('No ideas yet.')

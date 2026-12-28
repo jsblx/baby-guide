@@ -125,7 +125,7 @@ test('it reassures only in the words of a source and never gives a verdict', asy
   expect(again.text()).not.toMatch(VERDICTS)
 })
 
-// tests/test_sources.py: test_the_sources_age_words_are_shown_instead_of_a_range
+// carried-over/sources: test_the_sources_age_words_are_shown_instead_of_a_range
 test('the age is shown in the words of the source', async () => {
   opened = await openWith({ milestones: [milestone('a', 24, 36, { age_label: 'By 3 years' })] })
   await opened.born(30)

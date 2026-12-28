@@ -5,7 +5,7 @@ import type { Milestone, Source } from '../../../shared/content.ts'
 import { addDays } from '../../../shared/dates.ts'
 import type { Ticks } from '../../../shared/milestones.ts'
 
-/** The ticks, in the table that the Python app uses too. */
+/** The ticks, in the table that the earlier Python app used too. */
 
 const MAX_EXAMPLES = 3
 
@@ -16,7 +16,7 @@ interface Row {
   source: string | null
 }
 
-/** A source as text, to stay with a tick after its milestone is gone. The Python app reads it too. */
+/** A source as text, to stay with a tick after its milestone is gone. As the earlier Python app wrote it. */
 function keepSource({ name, url, fetched, attribution = '', licence = '', licenceUrl = '', note = '' }: Source) {
   return JSON.stringify({ name, url, fetched, attribution, licence, licence_url: licenceUrl, note })
 }

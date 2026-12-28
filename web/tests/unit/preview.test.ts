@@ -150,7 +150,7 @@ test('requests from other sites are refused', async () => {
   expect((await saveProfile(sent, { Host: TAILNET, Origin: `https://${TAILNET}`, Cookie })).status).toBe(200)
 })
 
-// tests/test_preview.py: test_the_age_is_right_on_any_day, test_every_screen_has_made_up_data
+// carried-over/preview: test_the_age_is_right_on_any_day, test_every_screen_has_made_up_data
 test.each(['2027-01-01', '2027-07-31', '2028-02-29', '2026-12-28'])('the made-up baby is about six months old on %s', async (day) => {
   const { context, screens } = await openApp()
   addExamples({ ...context, today: () => day }, screens)

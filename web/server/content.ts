@@ -14,8 +14,8 @@ import {
 import { isDay } from '../shared/dates.ts'
 
 /**
- * Reads the content files. The format is the one of the Python app, so what its updater fetched into
- * the data folder's content/ is read as it is.
+ * Reads the content files. The format is that of the earlier Python app, so what its updater fetched
+ * into the data folder's content/ is read as it is.
  *
  * Every *.json file in web/content/ is loaded when the server starts, as is every one in the data
  * folder's content/. Add a new file rather than growing another one. Every list is optional:

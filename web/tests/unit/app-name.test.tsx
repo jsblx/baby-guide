@@ -36,7 +36,7 @@ test('no other file spells the name', async () => {
   expect(found, 'import APP_NAME from shared/config.ts instead').toEqual([['shared/config.ts', 1]])
 })
 
-// tests/test_app_name.py: test_changing_the_name_changes_every_page, test_command_line_help_uses_the_name
+// carried-over/app_name: test_changing_the_name_changes_every_page, test_command_line_help_uses_the_name
 test('changing the name changes the settings, the page for an unknown address and the help', async () => {
   vi.resetModules()
   vi.doMock('../../shared/config.ts', () => ({ APP_NAME: 'Renamed <App>' }))
