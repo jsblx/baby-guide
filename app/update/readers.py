@@ -11,14 +11,16 @@ keep a warning from looking like something to do:
 A reader is strict: if a page no longer has what it expects, it raises
 :class:`ReadError` and the last good content is kept.
 
-No wording of a source is written down here or in ``sources.py``: what has to be
-recognised exactly is held as its :func:`fingerprint`.
+No wording of a source is written down here. ``sources.py`` holds the headings of
+the NHS, whose licence allows that; whatever else has to be recognised exactly is
+held as its :func:`fingerprint`.
 
 ``read`` returns a :class:`Reading`. A section is named by its headings,
 outermost first, joined with ``" > "``.
 """
 
 import hashlib
+import json
 import re
 from dataclasses import dataclass
 from typing import List, Mapping, NamedTuple, Optional, Tuple
@@ -42,7 +44,9 @@ class Reading(NamedTuple):
 
     milestones: List[dict]
     activities: List[dict]
-    new: List[Tuple[str, str]]  # (name, code) of sections nobody has chosen or set aside
+    # Sections nobody has chosen or set aside: (name, how to list it), which is its
+    # code or, for the NHS, the ``NhsPick`` to write.
+    new: List[Tuple[str, str]]
     left_out: List[Tuple[str, str]]  # (section, text) of blocks that could not be used
 
 
@@ -613,15 +617,43 @@ _NHS_VIDEO = "app-brightcove-video"
 _NHS_VIDEO_DATE = "app-brightcove-video--date"
 
 
-class NhsPick(NamedTuple):
-    """A section or video of an NHS page, chosen in ``sources.py``."""
+_PLAIN_CHARACTERS = str.maketrans(
+    {
+        **dict.fromkeys("\u2018\u2019\u201b\u2032", "'"),
+        **dict.fromkeys("\u201c\u201d\u201f\u2033", '"'),
+        **dict.fromkeys("\u2010\u2011\u2012\u2013\u2014\u2015\u2212", "-"),
+    }
+)
 
-    label: str  # our own words for it
-    code: str  # the fingerprint of its name
-    ages: Tuple[int, int]
+
+def plain_heading(heading):
+    """A heading with straight quotes, simple dashes and single spaces."""
+    return " ".join(heading.translate(_PLAIN_CHARACTERS).split())
+
+
+def _nhs_code(heading, video=False):
+    return plain_heading(heading).casefold(), video
+
+
+class NhsPick(NamedTuple):
+    """A section or video of an NHS page, chosen or set aside in ``sources.py``."""
+
+    heading: str  # as on the page, after the headings around it, joined with " > "
+    ages: Optional[Tuple[int, int]] = None  # needed for one that is chosen
     # How many headings up from its own the source says the age: 0 is its own,
     # 1 the one above. None: the page gives no age, and ``ages`` is our choice.
     says: Optional[int] = None
+    video: bool = False
+
+    @property
+    def code(self):
+        """What it is matched by, as ``Pick.code`` is elsewhere: here, the words."""
+        return _nhs_code(self.heading, self.video)
+
+
+def _nhs_entry(name, code):
+    """How to list a section or video in ``sources.py``."""
+    return f"NhsPick({json.dumps(plain_heading(name))}{', video=True' if code[1] else ''})"
 
 
 def _take_videos(node):
@@ -651,7 +683,7 @@ class NhsPage:
 
     url: str
     take: Tuple[NhsPick, ...]
-    leave: Tuple[Pick, ...] = ()
+    leave: Tuple[NhsPick, ...] = ()
     area: Optional[str] = None
     titled: bool = False
 
@@ -672,9 +704,13 @@ class NhsPage:
                 if node.tag == "p" and _NHS_VIDEO_DATE not in node.parent.classes and node.text()
             ]
             videos.append(((title.text(),), words))
-        found = [(path, pieces, _codes(path)) for path, pieces in sections(article) if path]
+        found = [
+            (path, pieces, [_nhs_code(_name(path[:length])) for length in range(1, len(path) + 1)])
+            for path, pieces in sections(article)
+            if path
+        ]
         # A video's code is its own, so a heading alone can never stand in for it.
-        found += [(path, words, [fingerprint(f"(video) {path[0]}")]) for path, words in videos]
+        found += [(path, words, [_nhs_code(path[0], video=True)]) for path, words in videos]
         is_video = {id(words) for _, words in videos}
         chosen = {pick.code: pick for pick in self.take}
         own = [codes[-1] for _, _, codes in found]
@@ -682,7 +718,7 @@ class NhsPage:
 
         def unused(covered):
             return [
-                (_name(path), codes[-1])
+                (_name(path), _nhs_entry(_name(path), codes[-1]))
                 for path, pieces, codes in found
                 if codes[-1] not in chosen
                 and (id(pieces) in is_video or _has_text(pieces))
@@ -694,7 +730,7 @@ class NhsPage:
                 problem = "is there more than once" if pick.code in own else "is missing"
                 left = {entry.code for entry in self.leave}
                 raise ReadError(
-                    f"the section {pick.label!r} ({pick.code}) {problem}",
+                    f"the {'video' if pick.video else 'section'} {pick.heading!r} {problem}",
                     unused(lambda codes: codes[-1] in left),
                 )
         activities = []

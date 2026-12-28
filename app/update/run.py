@@ -30,8 +30,9 @@ def _digest(*parts):
 
 
 def _say_new(url, new, say):
-    for name, code in new:
-        say(f'New on {url}, not used: {name}. Add it to app/update/sources.py as "{code}".')
+    for name, entry in new:
+        entry = entry if entry.startswith("NhsPick(") else f'"{entry}"'
+        say(f"New on {url}, not used: {name}. Add it to app/update/sources.py as {entry}.")
 
 
 def _source(site, url, today):

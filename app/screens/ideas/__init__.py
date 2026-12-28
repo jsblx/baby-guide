@@ -55,7 +55,7 @@ def _missing(activities, items):
     if gaps:
         said.append(f"The sources used have no ideas for these ages: {gaps}.")
     if items and not any(item.video_url for item in items):
-        said.append("The sources used link no video for what is shown here.")
+        said.append(views.NO_VIDEO)
     return join(views.notice(text) for text in said)
 
 

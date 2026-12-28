@@ -80,8 +80,8 @@ def links_section(links):
             url=link.url,
             name=link.name,
             title=link.title,
+            address=_address(link.url),
             reason=link.reason,
-            checked=render(TEMPLATES / "link_checked.html", day=day_text(link.checked)) if link.checked else "",
         )
         for link in links
     )
@@ -127,6 +127,10 @@ def notice(text):
     return render(TEMPLATES / "notice.html", text=text)
 
 
+NO_VIDEO = (
+    "The sources used link no video for what is shown here. "
+    "This app only links to videos and copies none."
+)
 NOTHING_FETCHED = (
     "Nothing has been fetched from a health source yet. "
     "Run python3 -m app.update, then restart the app."

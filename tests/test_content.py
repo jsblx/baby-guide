@@ -6,7 +6,7 @@ from pathlib import Path
 from app.content import CONTENT_DIR, ContentError, load_content
 from tests.support import SAMPLES
 
-SOURCE = {"name": "A source", "url": "https://example.org/a", "fetched": "2026-12-28"}
+SOURCE = {"name": "A source", "url": "https://example.org/a", "fetched": "2025-03-14"}
 MILESTONE = {"id": "m", "title": "T", "area": "movement", "age_months": {"from": 1, "to": 2}, "source": SOURCE}
 ACTIVITY = {"id": "a", "title": "T", "age_months": {"from": 0, "to": 0}, "steps": ["One"], "source": SOURCE}
 
@@ -41,7 +41,7 @@ class ContentTest(unittest.TestCase):
         self.assertEqual(("movement", 1, 2), (milestone.area, milestone.age.start, milestone.age.end))
         self.assertTrue(milestone.age.includes(2))
         self.assertFalse(milestone.age.includes(3))
-        self.assertEqual("2026-12-28", milestone.source.fetched.isoformat())
+        self.assertEqual("2025-03-14", milestone.source.fetched.isoformat())
         self.assertEqual((("One",), None, None), (activity.steps, activity.video_url, activity.area))
 
     def test_broken_items_are_refused(self):
@@ -64,6 +64,12 @@ class ContentTest(unittest.TestCase):
             for item in items:
                 with self.subTest(item=item), self.assertRaisesRegex(ContentError, "bad.json"):
                     self.load(bad={"format": 1, kind: [item]})
+
+    def test_a_link_with_a_date_is_refused(self):
+        link = {"id": "l", "name": "N", "title": "T", "url": "https://example.org/", "reason": "R"}
+        self.assertEqual("T", self.load(one={"format": 1, "links": [link]}).links[0].title)
+        with self.assertRaisesRegex(ContentError, "links.json, .*unknown checked"):
+            self.load(links={"format": 1, "links": [{**link, "checked": "2025-03-14"}]})
 
     def test_ids_are_unique_across_files(self):
         data = {"format": 1, "milestones": [MILESTONE]}

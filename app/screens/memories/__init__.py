@@ -3,6 +3,7 @@
 import re
 from datetime import date
 
+from app import views
 from app.ages import current_age
 from app.screens.milestones import source_line
 from app.web import Safe, Screen, join, redirect
@@ -21,10 +22,14 @@ def show(request):
         "SELECT * FROM memories_entry ORDER BY happened_on DESC, id DESC"
     ).fetchall()
     notice = NOTICES.get(request.query.get("done"))
+    content = request.content
+    fetched = content.milestones or content.activities or content.notes
     return request.page(
         notice=_notices("saved", [notice] if notice else []),
         hint=SCREEN.fragment("hint.html") if rows and birth is None else "",
         items=join(_item(request, row, birth) for row in rows) or SCREEN.fragment("empty.html"),
+        missing="" if fetched else views.notice(views.NOTHING_FETCHED),
+        links=views.links_section(content.links),
     )
 
 

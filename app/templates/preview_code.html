@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <title>Preview · ${app_name}</title>
+  <link rel="icon" href="data:,">
+  <style>${styles}</style>
+</head>
+<body>
+  <div class="shell">
+    <main>
+      <h1>${app_name} preview</h1>
+      <form class="card" method="post" action="/">
+        <p role="alert">${error}</p>
+        <label>Sign-in code
+          <input type="text" name="code" required autofocus autocomplete="one-time-code" autocapitalize="off" autocorrect="off" spellcheck="false">
+        </label>
+        <button type="submit">Open the preview</button>
+      </form>
+      <p class="muted">Everything in this preview is made-up example data.</p>
+    </main>
+  </div>
+</body>
+</html>

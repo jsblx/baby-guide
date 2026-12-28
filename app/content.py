@@ -50,8 +50,7 @@ list is optional::
           "name": "Who publishes it",
           "title": "What is there",
           "url": "https://example.org/page",
-          "reason": "Why nothing is copied from it",
-          "checked": "2026-12-28"
+          "reason": "Why nothing is copied from it"
         }
       ]
     }
@@ -66,8 +65,8 @@ list is optional::
 * ``age_label``: optional, on a milestone, activity or note: the age in the
   source's own words, shown instead of the range worked out from ``age_months``.
 * ``notes``: text shown for reading, not ticked or done.
-* ``links``: sources that are only linked to. ``checked``, optional, is the day
-  the address was opened and answered.
+* ``links``: sources that are only linked to. Nothing is fetched from them, so
+  they have no date.
 * ``video_url`` and ``url`` must start with http:// or https://.
 * ``sample``: true marks a made-up placeholder; screens must label it as such.
 * ``id``: unique over all files. Screens may store it in the database, so never
@@ -161,7 +160,6 @@ class Link:
     title: str
     url: str
     reason: str
-    checked: Optional[date] = None
 
 
 @dataclass(frozen=True)
@@ -296,10 +294,9 @@ def _note(item):
 
 
 def _link(item):
-    _keys(item, ("id", "name", "title", "url", "reason"), ("checked",))
+    _keys(item, ("id", "name", "title", "url", "reason"))
     texts = [_text(item[key], key) for key in ("id", "name", "title")]
-    checked = _day(item["checked"], "checked") if "checked" in item else None
-    return Link(*texts, _url(item["url"], "url"), _text(item["reason"], "reason"), checked)
+    return Link(*texts, _url(item["url"], "url"), _text(item["reason"], "reason"))
 
 
 def load_content(directory=CONTENT_DIR, *more):

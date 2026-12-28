@@ -10,7 +10,7 @@ from pathlib import Path
 from app.application import App
 from app.content import CONTENT_DIR, load_content
 from app.update import run
-from app.update.readers import MedlineSummary, NhsPage, NhsPick, Pick, ReadError, fingerprint
+from app.update.readers import MedlineSummary, NhsPage, NhsPick, ReadError
 from app.update.sources import MEDLINEPLUS, NHS, SITES, Site
 from tests.support import AppTestCase
 from tests.test_milestones import ContentTestCase, milestone, note
@@ -18,7 +18,7 @@ from tests.test_update import SECOND, FakeWeb, fetcher
 
 NHS_URL = "https://nhs.example/play/"
 MLP_URL = "https://mlp.example/development.html"
-TODAY = date(2026, 12, 28)
+TODAY = date(2025, 3, 14)
 
 
 def nhs_page(more=""):
@@ -43,12 +43,12 @@ def nhs_reader(**options):
     options.setdefault(
         "take",
         (
-            NhsPick("one", fingerprint("Humming from 4 months"), (4, 36), says=0),
-            NhsPick("two", fingerprint("Tummy games"), (0, 12)),
-            NhsPick("three", fingerprint("(video) Video: clapping (6 to 30 months)"), (6, 30), says=0),
+            NhsPick("Humming from 4 months", (4, 36), says=0),
+            NhsPick("Tummy games", (0, 12)),
+            NhsPick("Video: clapping (6 to 30 months)", (6, 30), says=0, video=True),
         ),
     )
-    options.setdefault("leave", (Pick("aside", fingerprint("Toy warnings")),))
+    options.setdefault("leave", (NhsPick("Toy warnings"),))
     return NhsPage(NHS_URL, **options)
 
 
@@ -96,6 +96,52 @@ class NhsReaderTest(unittest.TestCase):
             with self.subTest(name), self.assertRaises(ReadError):
                 nhs_reader().read(page)
 
+    def test_a_chosen_heading_that_is_missing_or_there_twice_is_named(self):
+        twice = "<section><h2>Tummy games</h2><p>Again.</p></section>"
+        video = '<section><div class="app-brightcove-video"><h2>Tummy games</h2><p>x</p></div></section>'
+        for name, page, reason in (
+            ("missing", nhs_page().replace("Tummy games", "Other games"), "section 'Tummy games' is missing"),
+            ("twice", nhs_page(twice), "section 'Tummy games' is there more than once"),
+            ("only as a video", nhs_page(video).replace("<h2>Tummy games</h2><p>Lie", "<h2>Other</h2><p>Lie"),
+             "section 'Tummy games' is missing"),
+            ("video missing", nhs_page().replace("Video: clapping", "Video: tapping"),
+             r"video 'Video: clapping \(6 to 30 months\)' is missing"),
+        ):
+            with self.subTest(name), self.assertRaisesRegex(ReadError, reason):
+                nhs_reader().read(page)
+
+    def test_case_spaces_quotes_and_dashes_do_not_matter_but_words_do(self):
+        reader = nhs_reader(take=(NhsPick('Baby\'s "peek-a-boo" - a game', (0, 12)),), leave=())
+        heading = "BABY\u2019S  \u201cpeek\u2011a\u2011boo\u201d\u00a0\u2013\n a game"
+        page = f"<h1>P</h1><article><h2>{heading}</h2><p>Hide.</p></article>"
+        self.assertEqual(["Hide."], reader.read(page).activities[0]["steps"])
+        with self.assertRaisesRegex(ReadError, "is missing"):
+            reader.read(page.replace("a game", "one game"))
+
+    def test_a_new_heading_is_reported_as_it_can_be_listed(self):
+        more = ("<section><h2>Baby\u2019s spoons</h2><p>Tap.</p></section>"
+                '<section><div class="app-brightcove-video"><h2>Video: taps</h2><p>Taps.</p></div></section>')
+        said = []
+        site = Site("nhs", NHS.name, (nhs_reader(),))
+        run.collect(site, fetcher(web(nhs=nhs_page(more))), TODAY, said.append)
+        self.assertEqual(
+            [f"New on {NHS_URL}, not used: Baby\u2019s spoons. "
+             'Add it to app/update/sources.py as NhsPick("Baby\'s spoons").',
+             f"New on {NHS_URL}, not used: Video: taps. "
+             'Add it to app/update/sources.py as NhsPick("Video: taps", video=True).'],
+            said,
+        )
+        listed = nhs_reader(leave=(NhsPick("Toy warnings"), NhsPick("Baby's spoons"),
+                                   NhsPick("Video: taps", video=True)))
+        self.assertEqual([], listed.read(nhs_page(more)).new)
+
+    def test_a_video_gives_only_a_link(self):
+        page = nhs_page().replace("<video></video>", '<video src="/v.mp4" poster="/p.jpg"></video>')
+        found = nhs_reader().read(page)
+        self.assertEqual([NHS_URL], [a["video_url"] for a in found.activities if "video_url" in a])
+        for unwanted in (".mp4", ".jpg", "Media last reviewed"):
+            self.assertNotIn(unwanted, str(found))
+
 
 class MedlineSummaryTest(unittest.TestCase):
     def test_only_the_summary_is_kept_whole(self):
@@ -123,12 +169,12 @@ class FetchedSourcesTest(AppTestCase):
         content = self.app.content
         self.assertEqual((8, 6, 1), (len(content.milestones), len(content.activities), len(content.notes)))
         nhs = next(a for a in content.activities if a.id.startswith("nhs-"))
-        self.assertEqual("Information from the NHS website, as at 281226", nhs.source.attribution)
+        self.assertEqual("Information from the NHS website, as at 140325", nhs.source.attribution)
         self.assertEqual("Up to 2 months", content.milestones[0].age_label)
 
         ideas = self.text("/ideas", "age=all")
         for text in (
-            "Information from the NHS website, as at 281226",
+            "Information from the NHS website, as at 140325",
             "Information from the NHS website is licensed under the Open Government Licence v3.0.",
             'href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/"',
             "Written for people who live in England.",
@@ -169,11 +215,15 @@ class FetchedSourcesTest(AppTestCase):
                 self.assertEqual(1, page.count("Sources on this page"))
                 body, listed = page.split("Sources on this page")
                 # Everything from a source that is on the page is in its list.
-                shown = {item.source.url for item in items if f">{item.title}<" in body}
+                sources = {item.source for item in items if f">{item.title}<" in body}
+                shown = {source.url for source in sources}
                 for url in shown:
                     self.assertIn(f'href="{url}"', listed)
+                for source in sources:
+                    for words in (source.name, source.attribution, source.licence, source.note):
+                        self.assertIn(words, listed)
                 if shown:
-                    self.assertIn('fetched <time datetime="2026-12-28">28 December 2026</time>', listed)
+                    self.assertIn('fetched <time datetime="2025-03-14">14 March 2025</time>', listed)
         self.assertIn("Nothing on this page comes from a health source", self.text("/settings"))
         memories = self.text("/memories").split("Sources on this page")
         self.assertIn(f'href="{first.source.url}"', memories[0])  # beside the linked milestone
@@ -188,6 +238,28 @@ class MissingAndLinkedTest(ContentTestCase):
                 page = self.text(path)
                 self.assertIn("Nothing has been fetched from a health source yet", page)
                 self.assertNotIn("Sample", page)
+
+    def test_with_only_what_the_repository_holds_the_four_screens_show_links_and_no_date(self):
+        links = load_content(CONTENT_DIR).links
+        for born in (False, True):
+            if born:
+                self.born(5)
+            for path in ("/now", "/milestones", "/memories", "/ideas"):
+                with self.subTest(path, born=born):
+                    page = self.text(path)
+                    self.assertNotIn("<time", page)
+                    self.assertIn("Nothing has been fetched from a health source yet", page)
+                    for link in links:
+                        self.assertIn(f'href="{link.url}"', page)
+                        self.assertIn(f"{link.reason} Nothing is fetched from it.", page)
+
+    def test_now_says_when_its_ideas_have_no_video(self):
+        idea = milestone("x", 3, 5, steps=["One"])
+        self.use(activities=[idea])
+        self.born(4)
+        self.assertIn("link no video for what is shown here", self.text("/now"))
+        self.use(activities=[idea, milestone("y", 3, 5, steps=["Two"], video_url="https://example.org/v")])
+        self.assertNotIn("link no video", self.text("/now"))
 
     def test_link_only_sources_are_shown_as_links(self):
         links = load_content(CONTENT_DIR).links

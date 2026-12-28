@@ -28,6 +28,7 @@ def show(request):
     return request.page(
         name=profile.name or "Your baby",
         age=age.text if age else "Add a birth date or due date to see the age.",
+        missing=_missing(request.content, months),
         guide=SCREEN.fragment("ask.html") if months is None else _guide(request, months),
         links=views.links_section(request.content.links),
     )
@@ -49,7 +50,6 @@ def _guide(request, months):
     request.cite(*(item.source for item in shown))
     return SCREEN.fragment(
         "guide.html",
-        missing=_missing(request.content, months),
         notes=join(views.note_card(note) for note in notes),
         expected=_list(
             [_milestone(item, item.id in ticks) for item in expected],
@@ -66,13 +66,16 @@ def _guide(request, months):
             SHOWN_IDEAS,
             "No ideas are listed for exactly this age in the sources used.",
         ),
+        no_video=""
+        if not ideas or any(item.video_url for item in ideas)
+        else SCREEN.fragment("empty.html", text=views.NO_VIDEO),
     )
 
 
 def _missing(content, months):
     if not (content.milestones or content.activities or content.notes):
         return views.notice(views.NOTHING_FETCHED)
-    if months > views.LAST_MONTH:
+    if months is not None and months > views.LAST_MONTH:
         return views.notice("This app is meant for birth to 3 years: content for older children is incomplete.")
     return ""
 
