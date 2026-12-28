@@ -7,6 +7,7 @@ from unittest import mock
 
 from app.ages import add_months
 from app.application import App
+from app.db import connect
 from tests.support import AppTestCase
 
 # Words that would turn an unticked box into a verdict.
@@ -121,6 +122,48 @@ class MilestonesTest(ContentTestCase):
         self.assertEqual([], self.ticked())
         self.use(self.items)
         self.assertEqual(["b"], self.ticked())
+
+    def reword(self, id):
+        """The content after its source reworded one milestone, which changes its id."""
+        others = [item for item in self.items if item["id"] != id]
+        self.use(others + [milestone(f"{id}-new", 4, 6, title="Other words")])
+
+    def gone(self):
+        page = self.page()
+        if 'class="gone"' not in page:
+            return ""
+        return page.split('class="gone"')[1].split("</section>")[0]
+
+    def tick_on(self, id, day):
+        with mock.patch("app.screens.milestones.date", wraps=date) as clock:
+            clock.today.return_value = day
+            self.post("/milestones/tick", {"id": id})
+
+    def test_a_tick_on_a_reworded_milestone_is_still_shown(self):
+        self.assertEqual("", self.gone())
+        self.tick_on("b", date(2026, 3, 9))
+        self.assertEqual("", self.gone())
+        self.reword("b")
+        gone = self.gone()
+        self.assertIn("Title b", gone)
+        self.assertIn("9 March 2026", gone)
+        self.assertNotIn("Title a", gone)
+
+    def test_a_tick_from_before_wording_was_kept_learns_it_or_is_still_told(self):
+        for seen in (True, False):
+            with self.subTest(seen_before_the_rewording=seen):
+                self.use(self.items)
+                with connect(self.app.database) as conn:
+                    conn.execute("DELETE FROM milestones_tick")
+                    conn.execute("INSERT INTO milestones_tick (milestone_id, ticked_on) VALUES ('b', '2026-03-09')")
+                conn.close()
+                if seen:
+                    self.born(5)
+                    self.text("/now")
+                self.reword("b")
+                gone = self.gone()
+                self.assertIn("9 March 2026", gone)
+                self.assertIn("Title b" if seen else "wording was not kept", gone)
 
     def test_unknown_items_are_refused_and_change_nothing(self):
         self.post("/milestones/tick", {"id": "a"})

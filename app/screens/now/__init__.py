@@ -33,8 +33,8 @@ def show(request):
 
 
 def _guide(request, months):
-    ticks = load_ticks(request.db)
     milestones = request.content.milestones
+    ticks = load_ticks(request.db, milestones)
     expected = [item for item in milestones if age_state(item.age, months) == "now"]
     # Content is sorted by age, so the first ones are the next ones.
     ahead = [

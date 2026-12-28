@@ -100,13 +100,47 @@ def _is_wrapper(node):
     return node.tag == "p" and bool(node.find(lambda inner: inner.tag in _NOT_IN_P))
 
 
-def sections(article):
+def _skipped_words(node):
+    """What to tell about an element that was left out, or "" if it held nothing."""
+    if node.tag in UNSEEN - {"noscript"}:
+        return ""
+    words = node.text()
+    pictures = "; ".join(n.attrs["alt"] for n in (node, *node.walk()) if n.tag == "img" and n.attrs.get("alt"))
+    if pictures:
+        return f"{words} (picture: {pictures})".strip()
+    if not words and any(node.walk()):
+        return f"(a <{node.tag}> with no text)"
+    return words
+
+
+def _take_out(node):
+    """Take what is left out from anywhere inside ``node``, and return it."""
+    taken, kept = [], []
+    for child in node.children:
+        if isinstance(child, Node):
+            if _left_out(child):
+                taken.append(child)
+                if child.tag not in UNSEEN:
+                    kept.append(" ")  # or the words on both sides would run together
+                continue
+            taken += _take_out(child)
+        kept.append(child)
+    node.children = kept
+    return taken
+
+
+def sections(article, skipped=None, within=None):
     """Every section as ``(path, pieces)``, in page order.
 
     ``path`` holds the headings around the section, outermost first, its own
     last; it is empty for what comes before the first heading. ``pieces`` are
     the section's own elements, loose strings and ``BREAK``, without what is
     under a smaller heading. Nothing is judged here.
+
+    ``skipped``, a dict, gets the elements left out of each section, under the
+    ``id`` of its ``pieces``. In a section whose path ``within`` accepts, this
+    includes those deep inside another element: they are taken out of it, so
+    that their words are not read as part of it.
     """
     found = [((), [])]
     open_ = []  # (level, title, pieces) of the headings around this point
@@ -118,8 +152,20 @@ def sections(article):
         found.append((tuple(entry[1] for entry in open_) + (title,), []))
         open_.append((level, title, found[-1][1]))
 
+    def current():
+        return open_[-1][2] if open_ else found[0][1]
+
     def add(piece):
-        (open_[-1][2] if open_ else found[0][1]).append(piece)
+        current().append(piece)
+
+    def leave_out(elements):
+        if skipped is not None and elements:
+            skipped.setdefault(id(current()), []).extend(elements)
+
+    def take_out(node):
+        """Before ``node`` is used or dropped: see to what is left out inside it."""
+        if within and within([entry[1] for entry in open_]):
+            leave_out(_take_out(node))
 
     def walk(node, floor, done=None):
         """``floor``: how many headings are outside the expander we are in."""
@@ -130,8 +176,9 @@ def sections(article):
                 if child.strip():
                     add(child)
             elif _left_out(child):
-                continue
+                leave_out([child])
             elif _LABEL in child.classes:
+                take_out(child)
                 add(child)
             elif child.tag == "details":
                 add(BREAK)
@@ -141,17 +188,22 @@ def sections(article):
                 )
                 if summary:
                     start(0, summary, outside)
+                    take_out(summary)
                 walk(child, outside, summary)
                 del open_[outside:]
                 add(BREAK)
             elif child.tag in _HEADINGS:
                 start(0 if child.tag == "summary" else int(child.tag[1]), child, floor)
+                take_out(child)
             elif child.tag in _LISTS:
+                take_out(child)
                 add(child)
             elif _is_wrapper(child):
                 walk(child, floor)
-            elif child.text():
-                add(child)
+            else:
+                take_out(child)
+                if child.text():
+                    add(child)
 
     walk(article, 0)
     return found
@@ -555,6 +607,10 @@ class HseActivities:
 # CDC --------------------------------------------------------------------------
 
 
+def _under_milestones(path):
+    return any(map(_cdc_area, path))
+
+
 def _cdc_area(heading):
     words = heading.lower()
     if "milestones" in words:
@@ -593,7 +649,8 @@ class CdcChecklist:
         tips = {pick.code for pick in self.tips}
         milestones, activities, new, left_out = [], [], [], []
         areas = []
-        for path, pieces in sections(main):
+        skipped = {}
+        for path, pieces in sections(main, skipped, _under_milestones):
             if not path or (len(path) == 1 and path[0] in page_titles):
                 continue  # Only introduces what is below it.
             name = _name(path)
@@ -609,6 +666,10 @@ class CdcChecklist:
                 activities.append(_activity(path, pieces, (self.age, self.until), self.url))
             elif _has_text(pieces) and not _covered(codes, self.leave):
                 new.append((name, codes[-1]))
+            # A milestone section is read even if listed in ``leave``.
+            if _under_milestones(path) and (area or not _covered(codes, self.leave)):
+                words = filter(None, map(_skipped_words, skipped.get(id(pieces), [])))
+                left_out += [(name, text) for text in words]
         missing = [area for area in ALL_AREAS if area not in {m["area"] for m in milestones}]
         if missing:
             raise ReadError(f"no {', '.join(missing)} milestones found", new)
