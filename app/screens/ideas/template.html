@@ -1,2 +1,15 @@
-<p class="muted">Placeholder: activity ideas for your baby's age will appear here.</p>
+${heading}
+<form class="ages" method="get" action="/ideas">
+  <input type="hidden" name="area" value="${area}">
+  <label for="age">Age</label>
+  <div class="ages-row">
+    <select id="age" name="age">
+      ${options}
+    </select>
+    <button type="submit">Show</button>
+  </div>
+</form>
+<nav class="areas" aria-label="Areas">
+  ${chips}
+</nav>
 ${items}

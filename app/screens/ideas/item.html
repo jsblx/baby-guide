@@ -1,11 +1,15 @@
-<article class="card">
-  <h2>${title}</h2>
-  <p class="badge">${label}</p>
-  <p class="muted">${start}–${end} months</p>
-  <p>${description}</p>
-  <ol>
-    ${steps}
-  </ol>
-  ${video}
-  <p class="muted">Source: <a href="${source_url}" rel="noopener noreferrer" target="_blank">${source_name}</a>, fetched ${fetched}</p>
+<article class="card idea">
+  <details>
+    <summary>
+      <h2>${title}</h2>
+      <span class="muted about">${about}</span>
+      <span class="badge">${label}</span>
+    </summary>
+    <p class="description">${description}</p>
+    <ol>
+      ${steps}
+    </ol>
+    ${video}
+    <p class="muted">Source: <a href="${source_url}" rel="noopener noreferrer" target="_blank">${source_name}</a>, fetched ${fetched}</p>
+  </details>
 </article>
