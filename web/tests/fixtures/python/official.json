@@ -1,0 +1,361 @@
+{
+  "format": 1,
+  "milestones": [
+    {
+      "id": "cdc-milestone-6m-906b217d4756",
+      "title": "Made-up social",
+      "area": "social",
+      "age_months": {
+        "from": 0,
+        "to": 6
+      },
+      "description": "",
+      "source": {
+        "name": "First source",
+        "url": "https://first.example/6-months.html",
+        "fetched": "2025-03-14"
+      }
+    },
+    {
+      "id": "cdc-milestone-6m-41f34f264813",
+      "title": "Made-up language",
+      "area": "language",
+      "age_months": {
+        "from": 0,
+        "to": 6
+      },
+      "description": "",
+      "source": {
+        "name": "First source",
+        "url": "https://first.example/6-months.html",
+        "fetched": "2025-03-14"
+      }
+    },
+    {
+      "id": "cdc-milestone-6m-826feb1c2bfd",
+      "title": "Made-up thinking",
+      "area": "cognitive",
+      "age_months": {
+        "from": 0,
+        "to": 6
+      },
+      "description": "",
+      "source": {
+        "name": "First source",
+        "url": "https://first.example/6-months.html",
+        "fetched": "2025-03-14"
+      }
+    },
+    {
+      "id": "cdc-milestone-6m-2d034bbcaaa9",
+      "title": "Made-up movement",
+      "area": "movement",
+      "age_months": {
+        "from": 0,
+        "to": 6
+      },
+      "description": "",
+      "source": {
+        "name": "First source",
+        "url": "https://first.example/6-months.html",
+        "fetched": "2025-03-14"
+      }
+    },
+    {
+      "id": "hse-milestone-2m-7794bc62a791",
+      "title": "Wave 2 months Wiggl",
+      "area": "movement",
+      "age_months": {
+        "from": 0,
+        "to": 2
+      },
+      "description": "Up to 2 months. Your baby may:",
+      "source": {
+        "name": "Second source",
+        "url": "https://health.example/milestones/",
+        "fetched": "2025-03-14"
+      },
+      "age_label": "Up to 2 months"
+    },
+    {
+      "id": "hse-milestone-2m-10493128d80f",
+      "title": "Wave 2 months Chatt",
+      "area": "language",
+      "age_months": {
+        "from": 0,
+        "to": 2
+      },
+      "description": "Up to 2 months. Your baby may:",
+      "source": {
+        "name": "Second source",
+        "url": "https://health.example/milestones/",
+        "fetched": "2025-03-14"
+      },
+      "age_label": "Up to 2 months"
+    },
+    {
+      "id": "hse-milestone-2m-83266e0ecb13",
+      "title": "Wave 2 months Frien",
+      "area": "social",
+      "age_months": {
+        "from": 0,
+        "to": 2
+      },
+      "description": "Up to 2 months. Your baby may:",
+      "source": {
+        "name": "Second source",
+        "url": "https://health.example/milestones/",
+        "fetched": "2025-03-14"
+      },
+      "age_label": "Up to 2 months"
+    },
+    {
+      "id": "hse-milestone-2m-ca33f2e3cb0e",
+      "title": "Wave 2 months Puzzl",
+      "area": "cognitive",
+      "age_months": {
+        "from": 0,
+        "to": 2
+      },
+      "description": "Up to 2 months. Your baby may:",
+      "source": {
+        "name": "Second source",
+        "url": "https://health.example/milestones/",
+        "fetched": "2025-03-14"
+      },
+      "age_label": "Up to 2 months"
+    },
+    {
+      "id": "hse-milestone-4m-1e74100c344d",
+      "title": "Wave 4 months Wiggl",
+      "area": "movement",
+      "age_months": {
+        "from": 2,
+        "to": 4
+      },
+      "description": "Up to 4 months. Your baby may:",
+      "source": {
+        "name": "Second source",
+        "url": "https://health.example/milestones/",
+        "fetched": "2025-03-14"
+      },
+      "age_label": "Up to 4 months"
+    },
+    {
+      "id": "hse-milestone-4m-fa4756105204",
+      "title": "Wave 4 months Chatt",
+      "area": "language",
+      "age_months": {
+        "from": 2,
+        "to": 4
+      },
+      "description": "Up to 4 months. Your baby may:",
+      "source": {
+        "name": "Second source",
+        "url": "https://health.example/milestones/",
+        "fetched": "2025-03-14"
+      },
+      "age_label": "Up to 4 months"
+    },
+    {
+      "id": "hse-milestone-4m-a47b947ce08b",
+      "title": "Wave 4 months Frien",
+      "area": "social",
+      "age_months": {
+        "from": 2,
+        "to": 4
+      },
+      "description": "Up to 4 months. Your baby may:",
+      "source": {
+        "name": "Second source",
+        "url": "https://health.example/milestones/",
+        "fetched": "2025-03-14"
+      },
+      "age_label": "Up to 4 months"
+    },
+    {
+      "id": "hse-milestone-4m-1c7a3256168e",
+      "title": "Wave 4 months Puzzl",
+      "area": "cognitive",
+      "age_months": {
+        "from": 2,
+        "to": 4
+      },
+      "description": "Up to 4 months. Your baby may:",
+      "source": {
+        "name": "Second source",
+        "url": "https://health.example/milestones/",
+        "fetched": "2025-03-14"
+      },
+      "age_label": "Up to 4 months"
+    }
+  ],
+  "activities": [
+    {
+      "id": "nhs-activity-25dbc1183d7d",
+      "title": "Humming from 4 months",
+      "age_months": {
+        "from": 4,
+        "to": 36
+      },
+      "age_label": "Humming from 4 months",
+      "steps": [
+        "Hum along:",
+        "quietly",
+        "loudly"
+      ],
+      "description": "Made-up play",
+      "area": "movement",
+      "source": {
+        "name": "NHS website",
+        "url": "https://nhs.example/play/",
+        "fetched": "2025-03-14",
+        "attribution": "Information from the NHS website, as at 140325",
+        "licence": "Information from the NHS website is licensed under the Open Government Licence v3.0",
+        "licence_url": "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/",
+        "note": "Written for people who live in England."
+      }
+    },
+    {
+      "id": "nhs-activity-573f05c9012e",
+      "title": "Tummy games",
+      "age_months": {
+        "from": 0,
+        "to": 12
+      },
+      "age_label": "For babies (the page gives no age in months)",
+      "steps": [
+        "Lie down together."
+      ],
+      "description": "Made-up play",
+      "area": "movement",
+      "source": {
+        "name": "NHS website",
+        "url": "https://nhs.example/play/",
+        "fetched": "2025-03-14",
+        "attribution": "Information from the NHS website, as at 140325",
+        "licence": "Information from the NHS website is licensed under the Open Government Licence v3.0",
+        "licence_url": "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/",
+        "note": "Written for people who live in England."
+      }
+    },
+    {
+      "id": "nhs-activity-354fc3c9e4e7",
+      "title": "Video: clapping (6 to 30 months)",
+      "age_months": {
+        "from": 6,
+        "to": 30
+      },
+      "age_label": "6 to 30 months",
+      "steps": [
+        "A made-up helper claps."
+      ],
+      "description": "Made-up play",
+      "video_url": "https://nhs.example/play/",
+      "area": "movement",
+      "source": {
+        "name": "NHS website",
+        "url": "https://nhs.example/play/",
+        "fetched": "2025-03-14",
+        "attribution": "Information from the NHS website, as at 140325",
+        "licence": "Information from the NHS website is licensed under the Open Government Licence v3.0",
+        "licence_url": "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/",
+        "note": "Written for people who live in England."
+      }
+    },
+    {
+      "id": "cdc-activity-4b964a5be491",
+      "title": "Fun for a 6-month-old",
+      "age_months": {
+        "from": 6,
+        "to": 8
+      },
+      "steps": [
+        "Made-up tip one.",
+        "Made-up tip two."
+      ],
+      "source": {
+        "name": "First source",
+        "url": "https://first.example/6-months.html",
+        "fetched": "2025-03-14"
+      }
+    },
+    {
+      "id": "hse-activity-d4f2cedbc6dc",
+      "title": "Humming time",
+      "age_months": {
+        "from": 0,
+        "to": 12
+      },
+      "steps": [
+        "hum a tune",
+        "Don't: rush"
+      ],
+      "area": "language",
+      "source": {
+        "name": "Second source",
+        "url": "https://health.example/activities/",
+        "fetched": "2025-03-14"
+      }
+    },
+    {
+      "id": "hse-activity-64fd2e6fe2ed",
+      "title": "Spoon in a tin",
+      "age_months": {
+        "from": 0,
+        "to": 12
+      },
+      "steps": [
+        "Put a spoon in a tin."
+      ],
+      "video_url": "https://example.org/v",
+      "area": "language",
+      "source": {
+        "name": "Second source",
+        "url": "https://health.example/activities/",
+        "fetched": "2025-03-14"
+      }
+    },
+    {
+      "id": "hse-activity-c39c1e008cc9",
+      "title": "Sock pairs",
+      "age_months": {
+        "from": 36,
+        "to": 60
+      },
+      "steps": [
+        "Match the socks."
+      ],
+      "area": "language",
+      "source": {
+        "name": "Second source",
+        "url": "https://health.example/activities/",
+        "fetched": "2025-03-14"
+      }
+    }
+  ],
+  "notes": [
+    {
+      "id": "medlineplus-note-e212c714f675",
+      "title": "Made-up development",
+      "age_months": {
+        "from": 0,
+        "to": 12
+      },
+      "body": [
+        "Made-up areas:",
+        [
+          "Wiggling - a little",
+          "Chatter - a lot"
+        ],
+        "Made-up: babies differ."
+      ],
+      "source": {
+        "name": "MedlinePlus, National Library of Medicine",
+        "url": "https://mlp.example/development.html",
+        "fetched": "2025-03-14",
+        "attribution": "Source: MedlinePlus, National Library of Medicine"
+      }
+    }
+  ]
+}

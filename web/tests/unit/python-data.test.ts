@@ -1,6 +1,6 @@
-import { execFileSync } from 'node:child_process'
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { copyFileSync, mkdirSync, readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 import { expect, test } from 'vitest'
 import { coreMigrations } from '../../server/database.ts'
 import { screensDir } from '../../server/screens.ts'
@@ -8,49 +8,47 @@ import type { Content } from '../../shared/content.ts'
 import { openApp } from './test-app.ts'
 import { tempFolder } from './temp-folder.ts'
 
-// These run the Python app itself, so they need python3.
-const repository = path.resolve(import.meta.dirname, '../../..')
+// Data folders of the Python app, which this app replaced: families have them. What that app made and
+// did was recorded when it was removed.
+const fixtures = path.resolve(import.meta.dirname, '../fixtures/python')
 
-function python(code: string, ...args: string[]) {
-  return execFileSync('python3', ['-c', code, ...args], {
-    cwd: repository,
-    encoding: 'utf8',
-    env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' },
-  })
+/** The data folder that the Python app made, with content its updater had fetched. */
+function pythonData() {
+  const dataDir = path.join(tempFolder(), 'data')
+  mkdirSync(path.join(dataDir, 'content'), { recursive: true })
+  copyFileSync(path.resolve(import.meta.dirname, '../samples/sample.json'), path.join(dataDir, 'content/sample.json'))
+  const db = new DatabaseSync(path.join(dataDir, 'app.db'))
+  db.exec(readFileSync(path.join(fixtures, 'data.sql'), 'utf8'))
+  db.close()
+  return dataDir
 }
 
-const FILL = `
-import shutil, sys
-from pathlib import Path
-from urllib.parse import urlencode
-from app.application import App
-data = Path(sys.argv[1])
-(data / "content").mkdir(parents=True)
-shutil.copy("tests/fixtures/content/sample.json", data / "content")
-app = App(data)
-def post(path, **fields):
-    form = {"Content-Type": "application/x-www-form-urlencoded"}
-    answer = app.handle("POST", path, "", form, urlencode(fields).encode())
-    assert answer.status == 303, (path, answer.status)
-post("/settings", name="Example Zoë", birth_date="2026-09-28", due_date="2026-10-01")
-post("/memories/new", title="Made-up first", happened_on="2026-12-01", note="Two\\nlines", milestone_id="")
-conn = __import__("sqlite3").connect(app.database)
-with conn:
-    conn.execute("INSERT INTO milestones_tick (milestone_id, ticked_on, title) VALUES ('sample-milestone-movement', '2026-12-02', 'Kept')")
-conn.close()
-`
+/** Works on the database as the Python app did, with the statements of that app. */
+function asPython<T>(dataDir: string, work: (db: DatabaseSync) => T): T {
+  const db = new DatabaseSync(path.join(dataDir, 'app.db'), { enableForeignKeyConstraints: true })
+  try {
+    // At its start it applied each migration of its own that was not noted here as done.
+    const done = db.prepare('SELECT 1 FROM schema_migrations WHERE feature = ? AND number = ?')
+    for (const feature of readdirSync(path.join(fixtures, 'migrations'))) {
+      for (const name of readdirSync(path.join(fixtures, 'migrations', feature))) {
+        expect(done.get(feature, Number(name.slice(0, 4))), `${feature} ${name}`).toBeDefined()
+      }
+    }
+    return work(db)
+  } finally {
+    db.close()
+  }
+}
 
-const SHOW = `
-import sys
-from app.application import App
-app = App(sys.argv[1])
-for page in ("/settings", "/memories"):
-    print(app.handle("GET", page).body.decode())
-`
+/** What its settings and memories screens read. */
+const shownByPython = (dataDir: string) =>
+  asPython(dataDir, (db) => ({
+    profile: { ...db.prepare('SELECT name, birth_date, due_date FROM profile WHERE id = 1').get() },
+    memories: db.prepare('SELECT * FROM memories_entry ORDER BY happened_on DESC, id DESC').all().map((row) => ({ ...row })),
+  }))
 
 test('a data folder of the Python app is read as it is, and that app can still use it afterwards', async () => {
-  const dataDir = path.join(tempFolder(), 'data')
-  python(FILL, dataDir)
+  const dataDir = pythonData()
 
   const { get, saveProfile, context } = await openApp(dataDir)
   const profile = { name: 'Example Zoë', birthDate: '2026-09-28', dueDate: '2026-10-01' }
@@ -72,9 +70,10 @@ test('a data folder of the Python app is read as it is, and that app can still u
   })
 
   context.db.close()
-  const pages = python(SHOW, dataDir)
-  expect(pages).toContain('Changed here')
-  expect(pages).toContain('Made-up first')
+  expect(shownByPython(dataDir)).toEqual({
+    profile: { name: 'Changed here', birth_date: '2026-09-28', due_date: '2026-10-01' },
+    memories: [{ id: 1, title: 'Made-up first', happened_on: '2026-12-01', note: 'Two\nlines', milestone_id: null }],
+  })
 })
 
 test('the Python app can open a data folder that was made here', async () => {
@@ -82,20 +81,11 @@ test('the Python app can open a data folder that was made here', async () => {
   const { saveProfile, context } = await openApp(dataDir)
   await saveProfile({ name: 'Made here', birthDate: '', dueDate: null })
   context.db.close()
-  expect(python(SHOW, dataDir)).toContain('Made here')
+  expect(shownByPython(dataDir)).toEqual({ profile: { name: 'Made here', birth_date: null, due_date: null }, memories: [] })
 })
 
-const DELETE = `
-import sys
-from app.application import App
-form = {"Content-Type": "application/x-www-form-urlencoded"}
-answer = App(sys.argv[1]).handle("POST", "/memories/1/delete", "", form, b"confirm=yes")
-assert answer.status == 303, answer.status
-`
-
 test('a memory that the Python app deletes takes along the photos added here', async () => {
-  const dataDir = path.join(tempFolder(), 'data')
-  python(FILL, dataDir)
+  const dataDir = pythonData()
   const { app, context } = await openApp(dataDir)
   const form = new FormData()
   for (const [name, value] of [['title', 'With a photo'], ['happenedOn', '2026-12-01'], ['note', ''], ['milestoneId', '']] as const) {
@@ -106,23 +96,19 @@ test('a memory that the Python app deletes takes along the photos added here', a
   expect(saved.status).toBe(200)
   const count = () => context.db.prepare('SELECT count(*) AS n FROM memories_photo').get()!.n
   expect(count()).toBe(1)
-  expect(python(SHOW, dataDir)).toContain('With a photo')
-  python(DELETE, dataDir)
+  expect(shownByPython(dataDir).memories.map(({ title }) => title)).toEqual(['With a photo'])
+  asPython(dataDir, (db) => db.prepare('DELETE FROM memories_entry WHERE id = ?').run(1))
   expect(count()).toBe(0)
 })
 
 test('what both apps have uses the same migrations, under the same names', () => {
-  const compare = (python: string, here: string) => {
-    if (!existsSync(python)) return
-    for (const name of readdirSync(python).filter((name) => name.endsWith('.sql'))) {
-      const copy = path.join(here, name)
-      expect(existsSync(copy) && readFileSync(copy, 'utf8'), copy).toBe(readFileSync(path.join(python, name), 'utf8'))
+  const features = readdirSync(path.join(fixtures, 'migrations'))
+  expect(features).toEqual(['core', 'memories', 'milestones'])
+  for (const feature of features) {
+    const recorded = path.join(fixtures, 'migrations', feature)
+    const here = feature === 'core' ? coreMigrations : path.join(screensDir, feature, 'migrations')
+    for (const name of readdirSync(recorded)) {
+      expect(readFileSync(path.join(here, name), 'utf8'), `${feature} ${name}`).toBe(readFileSync(path.join(recorded, name), 'utf8'))
     }
-  }
-  compare(path.join(repository, 'app/migrations'), coreMigrations)
-  for (const screen of readdirSync(screensDir)) {
-    const here = path.join(screensDir, screen, 'migrations')
-    // A screen that is not rebuilt yet has none.
-    if (existsSync(here)) compare(path.join(repository, 'app/screens', screen, 'migrations'), here)
   }
 })

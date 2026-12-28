@@ -3,7 +3,7 @@ import { currentAge } from '../shared/ages.ts'
 import { isDay } from '../shared/dates.ts'
 import { MAX_NAME, type Profile, type ProfileAnswer } from '../shared/profile.ts'
 
-/** The one baby profile, in the table that the Python app uses too. */
+/** The one baby profile, in the table that the earlier Python app used too. */
 
 export function hasProfile(db: DatabaseSync): boolean {
   return db.prepare('SELECT 1 FROM profile').get() !== undefined

@@ -5,8 +5,8 @@ import { DatabaseSync } from 'node:sqlite'
 /**
  * The local SQLite database and its numbered migrations.
  *
- * The file and its bookkeeping are those of the Python app, so this app opens a data folder of that
- * app as it is. Each feature has its own migration folder and its own numbering:
+ * The file and its bookkeeping are those of the earlier Python app, so this app opens a data folder of
+ * that app as it is. Each feature has its own migration folder and its own numbering:
  *
  *     server/migrations/0001_name.sql               feature "core"
  *     app/screens/<screen>/migrations/0001_name.sql feature "<screen>"
@@ -14,7 +14,7 @@ import { DatabaseSync } from 'node:sqlite'
  * Rules for a migration:
  *
  * - Name it NNNN_short_name.sql. Never edit or renumber one that has shipped; add the next number.
- * - A screen that the Python app has too starts with copies of that app's files, under the same
+ * - A screen that the Python app had too starts with copies of that app's files, under the same
  *   names. Only then do its tables fit a data folder of that app. A test checks this.
  * - Prefix a screen's table names with the screen's name (memories_entry). A screen may refer to core
  *   tables, not to another screen's, because only "core" is guaranteed to have run first.
@@ -33,7 +33,7 @@ export interface Feature {
 export class MigrationError extends Error {}
 
 export function openDatabase(file: string): DatabaseSync {
-  // The Python app may be using the same file, so wait for it rather than fail.
+  // Another program may be using the same file, so wait for it rather than fail.
   return new DatabaseSync(file, { timeout: 10_000, enableForeignKeyConstraints: true })
 }
 

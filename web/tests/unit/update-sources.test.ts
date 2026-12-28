@@ -1,5 +1,4 @@
-import { execFileSync } from 'node:child_process'
-import { existsSync, readFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import ts from 'typescript'
 import { describe, expect, test } from 'vitest'
@@ -9,7 +8,7 @@ import { readPage } from '../../update/readers/index.ts'
 import { nhsCode } from '../../update/readers/nhs.ts'
 import { contentFile, update } from '../../update/run.ts'
 import { SITES, type Site } from '../../update/sources.ts'
-import { bullets, CDC_SITE, fakeWeb, HSE_SITE, hseMilestones, MEDLINE_SITE, milestonesPage, NHS_SITE, PAGES } from './update-pages.ts'
+import { bullets, CDC_SITE, fakeWeb, HSE_SITE, hseMilestones, MEDLINE_SITE, milestonesPage, NHS_SITE } from './update-pages.ts'
 import { tempFolder } from './temp-folder.ts'
 
 const repository = path.resolve(import.meta.dirname, '../../..')
@@ -132,61 +131,21 @@ describe('the source list', () => {
   })
 })
 
-// As long as the Python app is there, its updater and this one are the same. These need python3.
-describe.skipIf(!existsSync(path.join(repository, 'app/update')))('compared with the updater of the Python app', () => {
-  const python = (code: string, input: unknown) =>
-    JSON.parse(
-      execFileSync('python3', ['-c', code], {
-        cwd: repository,
-        encoding: 'utf8',
-        input: JSON.stringify(input),
-        env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' },
-      }),
-    ) as unknown
-
-  const LIST_SITES = `
-import json
-from dataclasses import fields
-from app.update.sources import SITES
-KINDS = {"NhsPage": "nhs", "MedlineSummary": "medlineplus", "HseMilestones": "hse-milestones", "HseActivities": "hse-activities"}
-NAMES = {"age_headings": "ageHeadings", "licence_url": "licenceUrl"}
-def filled(pairs):
-    # What is left out here has its default there. 0 stays: it is a number that says something.
-    return {NAMES.get(key, key): plain(value) for key, value in pairs if value is not None and value is not False and value != () and value != ""}
-def plain(value):
-    if hasattr(value, "_asdict"):
-        return filled(value._asdict().items())
-    if type(value).__name__ in KINDS:
-        return {"kind": KINDS[type(value).__name__], **filled((f.name, getattr(value, f.name)) for f in fields(value))}
-    if hasattr(value, "pages"):
-        return filled((f.name, getattr(value, f.name)) for f in fields(value))
-    if isinstance(value, (list, tuple)):
-        return [plain(entry) for entry in value]
-    return value
-print(json.dumps(plain(SITES)).replace("{date:%d%m%y}", "{DDMMYY}"))
-`
+// What the updater of the Python app, which this one replaced, had and gave. It was recorded when
+// that app was removed. sites.json is a second copy of the list in sources.ts, so that nothing in
+// there changes by accident: change both. official.json holds the ids that ticks are stored under.
+describe('compared with the updater of the Python app', () => {
+  const recorded = (name: string) =>
+    JSON.parse(readFileSync(path.join(repository, 'web/tests/fixtures/python', name), 'utf8')) as unknown
 
   test('the sites, pages, sections and codes are the same', () => {
-    expect(python(LIST_SITES, null)).toEqual(SITES)
+    expect(SITES).toEqual(recorded('sites.json'))
   })
-
-  const UPDATE = `
-import json, sys, tempfile
-from datetime import date
-from pathlib import Path
-from app.update import run
-from tests.test_sources import FAKE_MLP, FAKE_NHS
-from tests.test_update import FIRST, SECOND, FakeWeb, fetcher
-pages = json.load(sys.stdin)
-with tempfile.TemporaryDirectory() as folder:
-    assert run.update(folder, (FAKE_NHS, FAKE_MLP, FIRST, SECOND), fetcher(FakeWeb(pages)), date(2025, 3, 14), lambda line: None)
-    print((Path(folder) / run.FOLDER / run.FILE).read_text(encoding="utf-8"))
-`
 
   test('the same pages give the same file, with the same ids', async () => {
     const dataDir = path.join(tempFolder(), 'data')
     const sites: Site[] = [NHS_SITE, MEDLINE_SITE, CDC_SITE, HSE_SITE]
     expect(await update(dataDir, { sites, day: '2025-03-14', fetcher: fakeWeb().fetcher, say: () => {} })).toBe(true)
-    expect(JSON.parse(readFileSync(contentFile(dataDir), 'utf8'))).toEqual(python(UPDATE, PAGES))
+    expect(JSON.parse(readFileSync(contentFile(dataDir), 'utf8'))).toEqual(recorded('official.json'))
   })
 })

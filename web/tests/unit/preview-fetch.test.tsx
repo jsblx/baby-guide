@@ -19,7 +19,7 @@ import { showPage } from './open-page.tsx'
 import { openApp } from './test-app.ts'
 import { fakeWeb, MILESTONES_URL, NHS_SITE, NHS_URL, PREVIEW_PAGES, PREVIEW_SITES } from './update-pages.ts'
 
-// The preview fetches the sources by itself, as in tests/test_preview_fetch.py. The sources are
+// The preview fetches the sources by itself, as in carried-over/preview_fetch. The sources are
 // stand-ins with made-up pages; nothing touches the network.
 
 const MAIN: [string, ComponentType][] = [['Now', Now], ['Milestones', Milestones], ['Ideas', Ideas], ['Memories', Memories]]
@@ -203,7 +203,7 @@ describe('the made-up ticks', () => {
   })
 })
 
-// Also tests/test_sources.py: test_with_only_what_the_repository_holds_the_four_screens_show_links_and_no_date
+// Also carried-over/sources: test_with_only_what_the_repository_holds_the_four_screens_show_links_and_no_date
 test('outside the preview there is no status, no asking again, and every link-only source', async () => {
   const { ask, saveProfile } = await openApp()
   const interval = vi.spyOn(globalThis, 'setInterval')
@@ -223,7 +223,7 @@ test('outside the preview there is no status, no asking again, and every link-on
   expect(interval.mock.calls.filter(([, wait]) => wait === 5000)).toEqual([])
 })
 
-// tests/test_sources.py: test_every_screen_lists_the_sources_of_what_it_shows
+// carried-over/sources: test_every_screen_lists_the_sources_of_what_it_shows
 test('every page lists the sources of what it shows, once', async () => {
   const { fetchAll, ask, context } = await openPreview()
   await fetchAll()

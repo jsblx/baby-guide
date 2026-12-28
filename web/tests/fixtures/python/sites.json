@@ -1,0 +1,533 @@
+[
+  {
+    "key": "nhs",
+    "name": "NHS website",
+    "pages": [
+      {
+        "kind": "nhs",
+        "url": "https://www.nhs.uk/baby/babys-development/play-and-learning/help-your-baby-learn-to-talk/",
+        "take": [
+          {
+            "heading": "0 to 6 months",
+            "ages": [0, 6],
+            "says": 0
+          },
+          {
+            "heading": "6 to 12 months",
+            "ages": [6, 12],
+            "says": 0
+          },
+          {
+            "heading": "12 to 18 months",
+            "ages": [12, 18],
+            "says": 0
+          },
+          {
+            "heading": "18 to 24 months",
+            "ages": [18, 24],
+            "says": 0
+          },
+          {
+            "heading": "2 to 3 years",
+            "ages": [24, 36],
+            "says": 0
+          },
+          {
+            "heading": "Video: when will my child start talking? (1 to 2-and-a-half years)",
+            "ages": [12, 30],
+            "says": 0,
+            "video": true
+          }
+        ],
+        "leave": [
+          {
+            "heading": "Think your child may have a speech or language problem?"
+          },
+          {
+            "heading": "How to help your bilingual child"
+          }
+        ],
+        "area": "language",
+        "titled": true
+      },
+      {
+        "kind": "nhs",
+        "url": "https://www.nhs.uk/baby/babys-development/play-and-learning/baby-and-toddler-play-ideas/",
+        "take": [
+          {
+            "heading": "Play ideas at any age > Playing with water",
+            "ages": [0, 36],
+            "says": 1
+          },
+          {
+            "heading": "Play ideas at any age > Reading to your baby",
+            "ages": [0, 36],
+            "says": 1
+          },
+          {
+            "heading": "Play ideas from 4 months",
+            "ages": [4, 36],
+            "says": 0
+          },
+          {
+            "heading": "Play ideas from 18 months > Drawing and painting",
+            "ages": [18, 36],
+            "says": 1
+          },
+          {
+            "heading": "Play ideas from 18 months > Sock puppets",
+            "ages": [18, 36],
+            "says": 1
+          },
+          {
+            "heading": "Play ideas from 18 months > Walking",
+            "ages": [18, 36],
+            "says": 1
+          },
+          {
+            "heading": "Play ideas from 24 months > Dressing up",
+            "ages": [24, 36],
+            "says": 1
+          },
+          {
+            "heading": "Play ideas from 30 months > Junk modelling",
+            "ages": [30, 36],
+            "says": 1
+          },
+          {
+            "heading": "Video: How can I help my baby learn and develop?",
+            "ages": [0, 12],
+            "video": true
+          }
+        ],
+        "leave": [
+          {
+            "heading": "Ideas to help your child play and learn"
+          },
+          {
+            "heading": "Play ideas from 24 months > TV and screen time"
+          },
+          {
+            "heading": "Toy safety"
+          },
+          {
+            "heading": "Toys for children with special needs"
+          }
+        ]
+      },
+      {
+        "kind": "nhs",
+        "url": "https://www.nhs.uk/baby/babys-development/play-and-learning/keep-baby-or-toddler-active/",
+        "take": [
+          {
+            "heading": "Ways to get your baby moving",
+            "ages": [0, 12]
+          },
+          {
+            "heading": "Why tummy time is important",
+            "ages": [0, 12]
+          },
+          {
+            "heading": "Physical activity for toddlers",
+            "ages": [12, 36]
+          },
+          {
+            "heading": "Video: how active should my child be? (6 to 30 months)",
+            "ages": [6, 30],
+            "says": 0,
+            "video": true
+          }
+        ],
+        "leave": [
+          {
+            "heading": "Baby bouncers, walkers and seats"
+          },
+          {
+            "heading": "Enjoy being active together"
+          },
+          {
+            "heading": "Activity for young children with a disability"
+          },
+          {
+            "heading": "Coping with a very active toddler"
+          },
+          {
+            "heading": "Does my child have attention deficit hyperactivity disorder (ADHD)?"
+          }
+        ],
+        "area": "movement"
+      }
+    ],
+    "attribution": "Information from the NHS website, as at {DDMMYY}",
+    "licence": "Information from the NHS website is licensed under the Open Government Licence v3.0",
+    "licenceUrl": "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/",
+    "note": "Written for people who live in England."
+  },
+  {
+    "key": "medlineplus",
+    "name": "MedlinePlus, National Library of Medicine",
+    "pages": [
+      {
+        "kind": "medlineplus",
+        "url": "https://medlineplus.gov/infantandnewborndevelopment.html",
+        "ages": [0, 12]
+      },
+      {
+        "kind": "medlineplus",
+        "url": "https://medlineplus.gov/toddlerdevelopment.html",
+        "ages": [12, 36]
+      }
+    ],
+    "attribution": "Source: MedlinePlus, National Library of Medicine"
+  },
+  {
+    "key": "hse",
+    "name": "HSE, Health Service Executive (Ireland)",
+    "pages": [
+      {
+        "kind": "hse-milestones",
+        "url": "https://www2.hse.ie/babies-children/checks-milestones/developmental-milestones/0-6-months/",
+        "expect": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "ageHeadings": {
+          "f2599e993a08": 1,
+          "10cfcbc3196c": 1,
+          "33694503f071": 12,
+          "2e80577e04b5": 12
+        },
+        "areas": {
+          "524e96a6805b": "movement",
+          "f41fe68a6490": "movement",
+          "84f4116faaee": "language",
+          "836307481051": "social",
+          "f874444a9321": "cognitive"
+        },
+        "leave": [
+          { "label": "warning signs", "code": "8ddec10b6807" }
+        ],
+        "intros": [
+          "aec248ab75c4"
+        ],
+        "subjects": [
+          "d772f69562d9",
+          "60271354a551",
+          "9743134d9ac6",
+          "bb2a008b0322"
+        ],
+        "openings": [
+          "97bdf9f33c7d",
+          "91524d72b3f1",
+          "4b281639f16f",
+          "70c9133f2a21",
+          "65b569c755bc",
+          "09d6ac12c081"
+        ],
+        "pointers": [
+          "1676c58e4e70",
+          "132ec35b5ce9"
+        ]
+      },
+      {
+        "kind": "hse-milestones",
+        "url": "https://www2.hse.ie/babies-children/checks-milestones/developmental-milestones/7-12-months/",
+        "expect": [
+          7,
+          8,
+          9,
+          10,
+          11,
+          12
+        ],
+        "ageHeadings": {
+          "f2599e993a08": 1,
+          "10cfcbc3196c": 1,
+          "33694503f071": 12,
+          "2e80577e04b5": 12
+        },
+        "areas": {
+          "524e96a6805b": "movement",
+          "f41fe68a6490": "movement",
+          "84f4116faaee": "language",
+          "836307481051": "social",
+          "f874444a9321": "cognitive"
+        },
+        "leave": [
+          { "label": "warning signs", "code": "8ddec10b6807" }
+        ],
+        "intros": [
+          "aec248ab75c4"
+        ],
+        "subjects": [
+          "d772f69562d9",
+          "60271354a551",
+          "9743134d9ac6",
+          "bb2a008b0322"
+        ],
+        "openings": [
+          "97bdf9f33c7d",
+          "91524d72b3f1",
+          "4b281639f16f",
+          "70c9133f2a21",
+          "65b569c755bc",
+          "09d6ac12c081"
+        ],
+        "pointers": [
+          "1676c58e4e70",
+          "132ec35b5ce9"
+        ]
+      },
+      {
+        "kind": "hse-milestones",
+        "url": "https://www2.hse.ie/babies-children/checks-milestones/developmental-milestones/1-2-years/",
+        "expect": [
+          14,
+          16,
+          20,
+          24
+        ],
+        "ageHeadings": {
+          "f2599e993a08": 1,
+          "10cfcbc3196c": 1,
+          "33694503f071": 12,
+          "2e80577e04b5": 12
+        },
+        "areas": {
+          "524e96a6805b": "movement",
+          "f41fe68a6490": "movement",
+          "84f4116faaee": "language",
+          "836307481051": "social",
+          "f874444a9321": "cognitive"
+        },
+        "leave": [
+          { "label": "warning signs", "code": "8ddec10b6807" }
+        ],
+        "intros": [
+          "aec248ab75c4"
+        ],
+        "subjects": [
+          "d772f69562d9",
+          "60271354a551",
+          "9743134d9ac6",
+          "bb2a008b0322"
+        ],
+        "openings": [
+          "97bdf9f33c7d",
+          "91524d72b3f1",
+          "4b281639f16f",
+          "70c9133f2a21",
+          "65b569c755bc",
+          "09d6ac12c081"
+        ],
+        "pointers": [
+          "1676c58e4e70",
+          "132ec35b5ce9"
+        ]
+      },
+      {
+        "kind": "hse-milestones",
+        "url": "https://www2.hse.ie/babies-children/checks-milestones/developmental-milestones/3-5-years/",
+        "expect": [
+          36,
+          48,
+          60
+        ],
+        "ageHeadings": {
+          "f2599e993a08": 1,
+          "10cfcbc3196c": 1,
+          "33694503f071": 12,
+          "2e80577e04b5": 12
+        },
+        "areas": {
+          "524e96a6805b": "movement",
+          "f41fe68a6490": "movement",
+          "84f4116faaee": "language",
+          "836307481051": "social",
+          "f874444a9321": "cognitive"
+        },
+        "leave": [
+          { "label": "warning signs", "code": "8ddec10b6807" }
+        ],
+        "intros": [
+          "aec248ab75c4"
+        ],
+        "subjects": [
+          "d772f69562d9",
+          "60271354a551",
+          "9743134d9ac6",
+          "bb2a008b0322"
+        ],
+        "openings": [
+          "97bdf9f33c7d",
+          "91524d72b3f1",
+          "4b281639f16f",
+          "70c9133f2a21",
+          "65b569c755bc",
+          "09d6ac12c081"
+        ],
+        "pointers": [
+          "1676c58e4e70",
+          "132ec35b5ce9"
+        ]
+      },
+      {
+        "kind": "hse-activities",
+        "url": "https://www2.hse.ie/babies-children/checks-milestones/communication-development/0-12-months/",
+        "ages": [0, 12],
+        "area": "language",
+        "take": [
+          { "label": "talking, 0-12 months, part 1", "code": "632e14902561" },
+          { "label": "talking, 0-12 months, part 2", "code": "bba0e505631c" },
+          { "label": "talking, 0-12 months, part 3", "code": "9cc8cea4cb7a" },
+          { "label": "talking, 0-12 months, part 4", "code": "f1fc2a22e36e" },
+          { "label": "talking, 0-12 months, part 5", "code": "2e27a96d7942" },
+          { "label": "talking, 0-12 months, part 6", "code": "50c9694ff4fe" },
+          { "label": "talking, 0-12 months, part 7", "code": "6b45977679fe" },
+          { "label": "talking, 0-12 months, part 8", "code": "6a776ce1629f" },
+          { "label": "talking, 0-12 months, part 9", "code": "76a553f62372" }
+        ],
+        "leave": [
+          { "label": "talking, 0-12 months, aside 1", "code": "1f3c2af29f9d" }
+        ]
+      },
+      {
+        "kind": "hse-activities",
+        "url": "https://www2.hse.ie/babies-children/checks-milestones/communication-development/12-24-months/",
+        "ages": [12, 24],
+        "area": "language",
+        "take": [
+          { "label": "talking, 12-24 months, part 1", "code": "9a0f65f6e18f" },
+          { "label": "talking, 12-24 months, part 2", "code": "ea2b69580981" },
+          { "label": "talking, 12-24 months, part 3", "code": "b9e86bc273e1" },
+          { "label": "talking, 12-24 months, part 4", "code": "ca239edec3c1" },
+          { "label": "talking, 12-24 months, part 5", "code": "eab0f73a4b3c" },
+          { "label": "talking, 12-24 months, part 6", "code": "b3d16d68ece1" },
+          { "label": "talking, 12-24 months, part 7", "code": "fd17eff369cd" },
+          { "label": "talking, 12-24 months, part 8", "code": "45c935eae1d5" },
+          { "label": "talking, 12-24 months, part 9", "code": "477ff7a5b6ee" },
+          { "label": "talking, 12-24 months, part 10", "code": "161089b0c3f3" },
+          { "label": "talking, 12-24 months, part 11", "code": "5ecbd6d363a9" },
+          { "label": "talking, 12-24 months, part 12", "code": "de158824222d" },
+          { "label": "talking, 12-24 months, part 13", "code": "bc8c9619bcc1" },
+          { "label": "talking, 12-24 months, part 14", "code": "258b028166a2" },
+          { "label": "talking, 12-24 months, part 15", "code": "375fa2856678" },
+          { "label": "talking, 12-24 months, part 16", "code": "07798b29d21e" },
+          { "label": "talking, 12-24 months, part 17", "code": "007bf6ef9324" },
+          { "label": "talking, 12-24 months, part 18", "code": "44998ab2b0e4" },
+          { "label": "talking, 12-24 months, part 19", "code": "6a776ce1629f" },
+          { "label": "talking, 12-24 months, part 20", "code": "76a553f62372" },
+          { "label": "talking, 12-24 months, part 21", "code": "c20d07ba6bac" },
+          { "label": "talking, 12-24 months, part 22", "code": "04eb1c0b99de" }
+        ],
+        "leave": [
+          { "label": "talking, 12-24 months, aside 1", "code": "1f3c2af29f9d" }
+        ]
+      },
+      {
+        "kind": "hse-activities",
+        "url": "https://www2.hse.ie/babies-children/checks-milestones/communication-development/communication-development-2-5-years/",
+        "ages": [24, 60],
+        "area": "language",
+        "take": [
+          { "label": "talking, 24-60 months, part 1", "code": "07c33ebc02e4" },
+          { "label": "talking, 24-60 months, part 2", "code": "124069f2f316" },
+          { "label": "talking, 24-60 months, part 3", "code": "bc8c9619bcc1" },
+          { "label": "talking, 24-60 months, part 4", "code": "b8de5d2f0534" },
+          { "label": "talking, 24-60 months, part 5", "code": "34099ba4a164" },
+          { "label": "talking, 24-60 months, part 6", "code": "bb02b767b570" },
+          { "label": "talking, 24-60 months, part 7", "code": "1b3c6a53dde9" },
+          { "label": "talking, 24-60 months, part 8", "code": "5657969f1aca" },
+          { "label": "talking, 24-60 months, part 9", "code": "5b3c46f141b7" },
+          { "label": "talking, 24-60 months, part 10", "code": "944bc488b9f1" },
+          { "label": "talking, 24-60 months, part 11", "code": "f0c0657d8328" },
+          { "label": "talking, 24-60 months, part 12", "code": "638cc960611c" },
+          { "label": "talking, 24-60 months, part 13", "code": "7d5dae4bef96" },
+          { "label": "talking, 24-60 months, part 14", "code": "8d5a85cd4721" },
+          { "label": "talking, 24-60 months, part 15", "code": "25084e4d8681" },
+          { "label": "talking, 24-60 months, part 16", "code": "2fb0e872a3e9" },
+          { "label": "talking, 24-60 months, part 17", "code": "4b119543419c" },
+          { "label": "talking, 24-60 months, part 18", "code": "ef905cc4fb9c" },
+          { "label": "talking, 24-60 months, part 19", "code": "c20d07ba6bac" },
+          { "label": "talking, 24-60 months, part 20", "code": "beefddd0b083" },
+          { "label": "talking, 24-60 months, part 21", "code": "4186411c51dc" },
+          { "label": "talking, 24-60 months, part 22", "code": "76a553f62372" }
+        ],
+        "leave": [
+          { "label": "talking, 24-60 months, aside 1", "code": "1f3c2af29f9d" },
+          { "label": "talking, 24-60 months, aside 2", "code": "a99c43277e8e" }
+        ]
+      },
+      {
+        "kind": "hse-activities",
+        "url": "https://www2.hse.ie/babies-children/checks-milestones/social-emotional-behavioural/support-your-childs-development-from-0-to-12-months/",
+        "ages": [0, 12],
+        "area": "social",
+        "take": [
+          {
+            "label": "social, 0-12 months, part 1",
+            "code": "1961afbf5d07",
+            "ages": [0, 2]
+          },
+          {
+            "label": "social, 0-12 months, part 2",
+            "code": "5f6721a34358",
+            "ages": [3, 6]
+          },
+          {
+            "label": "social, 0-12 months, part 3",
+            "code": "f794cdc853e2",
+            "ages": [6, 12]
+          },
+          {
+            "label": "social, 0-12 months, part 4",
+            "code": "09a7b6b08b93",
+            "ages": [6, 12]
+          },
+          {
+            "label": "social, 0-12 months, part 5",
+            "code": "e10cd1211cef",
+            "ages": [6, 12]
+          }
+        ],
+        "leave": [
+          { "label": "social, 0-12 months, aside 1", "code": "2e5ba8049aac" }
+        ]
+      },
+      {
+        "kind": "hse-activities",
+        "url": "https://www2.hse.ie/babies-children/checks-milestones/social-emotional-behavioural/support-your-childs-development-from-1-to-2-years/",
+        "ages": [12, 24],
+        "area": "social",
+        "take": [
+          { "label": "social, 12-24 months, part 1", "code": "9886343d3292" }
+        ]
+      },
+      {
+        "kind": "hse-activities",
+        "url": "https://www2.hse.ie/babies-children/checks-milestones/social-emotional-behavioural/support-your-childs-development-from-2-to-5-years/",
+        "ages": [24, 60],
+        "area": "social",
+        "take": [
+          { "label": "social, 24-60 months, part 1", "code": "63e8f7e263aa" },
+          {
+            "label": "social, 24-60 months, part 2",
+            "code": "2f90dde0ca43",
+            "ages": [36, 60]
+          },
+          { "label": "social, 24-60 months, part 3", "code": "cf6cad0be47f" },
+          { "label": "social, 24-60 months, part 4", "code": "6a3299d544f2" },
+          { "label": "social, 24-60 months, part 5", "code": "cc716fb2a04c" }
+        ],
+        "leave": [
+          { "label": "social, 24-60 months, aside 1", "code": "4f159aedd568" },
+          { "label": "social, 24-60 months, aside 2", "code": "fd4ff87758a4" }
+        ]
+      }
+    ]
+  }
+]
