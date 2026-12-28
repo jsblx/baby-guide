@@ -73,7 +73,7 @@ import { isDay } from '../shared/dates.ts'
  */
 
 export const contentDir = path.resolve(import.meta.dirname, '../content')
-const FORMAT_VERSION = 1
+export const FORMAT_VERSION = 1
 
 export class ContentError extends Error {}
 

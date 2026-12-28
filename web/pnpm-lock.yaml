@@ -200,6 +200,9 @@ importers:
       isbot:
         specifier: ^5.2.6
         version: 5.2.10
+      parse5:
+        specifier: ^8.1.1
+        version: 8.1.1
       react:
         specifier: ~19.3.1
         version: 19.3.1

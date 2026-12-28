@@ -16,6 +16,6 @@ export default defineConfig([
     // What runs in the browser must not pull in the server.
     files: ['app/**/*.{ts,tsx}', 'shared/**/*.ts'],
     ignores: ['app/**/*.server.ts'],
-    rules: { 'no-restricted-imports': ['error', { patterns: ['**/server/**', '**/*.server*', '**/scripts/**', '**/tests/**'] }] },
+    rules: { 'no-restricted-imports': ['error', { patterns: ['**/server/**', '**/*.server*', '**/scripts/**', '**/tests/**', '**/update/**'] }] },
   },
 ])
