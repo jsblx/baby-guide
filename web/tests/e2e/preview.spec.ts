@@ -2,6 +2,10 @@ import { cpSync, existsSync } from 'node:fs'
 import path from 'node:path'
 import type { Page } from '@playwright/test'
 import { EXAMPLE_NAME } from '../../server/examples.ts'
+import { saveProfile } from '../../server/profile.ts'
+import { openData } from '../../server/start.ts'
+import { addDays, today } from '../../shared/dates.ts'
+import type { ProfileAnswer } from '../../shared/profile.ts'
 import { CODE, complaints, expect, expectGoodLayout, test, web } from './running-app.ts'
 
 async function signIn(page: Page, origin: string) {
@@ -13,7 +17,7 @@ async function signIn(page: Page, origin: string) {
   await page.getByLabel('Sign-in code').fill(CODE)
   await page.getByRole('button', { name: 'Open the preview' }).tap()
   await expect(page.getByRole('heading', { name: EXAMPLE_NAME })).toBeVisible()
-  await expect(page.getByText(/^5 months, \d+ days old$/)).toBeVisible()
+  await expect(page.getByText(/^6 months, \d+ days old$/)).toBeVisible()
 }
 
 test('the preview asks for its code, and never opens real data or the network', async ({ page, start, folder }) => {
@@ -32,6 +36,18 @@ test('the preview asks for its code, and never opens real data or the network', 
   expect(output()).not.toContain(CODE)
   expect(existsSync(path.join(folder, 'home/preview-data/app.db'))).toBe(true)
   expect(existsSync(real)).toBe(false)
+})
+
+test('every start has a made-up baby of six months, also over an older preview', async ({ start, folder }) => {
+  const data = path.join(folder, 'home/preview-data')
+  const older = await openData(data, today)
+  saveProfile(older.context.db, { name: EXAMPLE_NAME, birthDate: addDays(today(), -21), dueDate: null })
+  older.context.db.close()
+
+  const { origin } = await start({ preview: true })
+  const signedIn = await fetch(origin, { method: 'POST', body: new URLSearchParams({ code: CODE }), redirect: 'manual' })
+  const answer = await fetch(`${origin}/api/profile`, { headers: { Cookie: signedIn.headers.get('Set-Cookie')!.split(';')[0]! } })
+  expect(((await answer.json()) as ProfileAnswer).age?.months).toBe(6)
 })
 
 test('a page that is open during a restart comes back to the form', async ({ page, start }) => {

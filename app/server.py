@@ -136,6 +136,7 @@ def main(argv=None):
         settings = preview.read_settings(os.environ)
         args.host, args.port, args.data_dir = preview.HOST, settings.port, settings.data_dir
         gate = preview.Gate(settings.code, settings.port)
+        preview.forget(settings.data_dir)
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     app = App(args.data_dir)
     if gate is not None:

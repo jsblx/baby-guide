@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync } from 'node:fs'
+import { existsSync, mkdirSync, rmSync } from 'node:fs'
 import type { AddressInfo } from 'node:net'
 import path from 'node:path'
 import { parseArgs } from 'node:util'
@@ -21,6 +21,15 @@ const HOST = '127.0.0.1' // never another address: there is no login
 
 /** The database file is the one of the Python app: app.db in the data folder. */
 export const databaseFile = (dataDir: string) => path.join(dataDir, 'app.db')
+
+/**
+ * Deletes the database an earlier preview kept, so this start makes its made-up data anew.
+ * Only for the preview's own folder.
+ */
+function forgetPreviewData(dataDir: string) {
+  // Also SQLite's side files: a left-over journal would be played into the new database.
+  for (const suffix of ['', '-journal', '-wal', '-shm']) rmSync(databaseFile(dataDir) + suffix, { force: true })
+}
 
 /** Opens a data folder, a new one or one that this app or the Python app made. */
 export async function openData(dataDir: string, today: () => string) {
@@ -56,6 +65,7 @@ export async function start(args: string[], env = process.env) {
   if (clientDir && !existsSync(path.join(clientDir, 'index.html'))) {
     throw new CannotStart('The app is not built yet. Run "node scripts/start.ts", which installs, builds and starts it.')
   }
+  if (code) forgetPreviewData(dataDir)
   const isNew = !existsSync(databaseFile(dataDir))
   const { context, screens } = await openData(dataDir, today)
   if (code) addExamples(context, screens)

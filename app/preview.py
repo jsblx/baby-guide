@@ -8,6 +8,9 @@ Used only when the environment has ``PREVIEW=1``. It then also needs:
 
 A private Tailscale address forwards to that port.
 
+At every start the database there is made anew, with a made-up baby and dates
+counted from that day; what was changed in the preview before is gone.
+
 At every start the official sources are fetched into that data folder in the
 background (see ``start_fetch``); the app answers meanwhile.
 """
@@ -145,6 +148,16 @@ class Gate:
 
 def _same(given, expected):
     return hmac.compare_digest(given, expected)
+
+
+def forget(data_dir):
+    """Delete the database an earlier preview kept, so this start makes its made-up data anew.
+
+    Only for the preview's own folder. Fetched content stays.
+    """
+    # Also SQLite's side files: a left-over journal would be played into the new database.
+    for suffix in ("", "-journal", "-wal", "-shm"):
+        (data_dir / f"app.db{suffix}").unlink(missing_ok=True)
 
 
 def add_examples(app, today=None):

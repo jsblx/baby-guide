@@ -52,7 +52,7 @@ test('names that the server uses itself are refused', async () => {
 test('made-up data is added once, and never to a filled database', async () => {
   const { context, screens } = await openApp()
   addExamples(context, screens)
-  expect(loadProfile(context.db)).toEqual({ name: EXAMPLE_NAME, birthDate: '2026-07-18', dueDate: null })
+  expect(loadProfile(context.db)).toEqual({ name: EXAMPLE_NAME, birthDate: '2026-06-18', dueDate: null })
   const cleared = { name: '', birthDate: null, dueDate: null }
   saveProfile(context.db, cleared)
   addExamples(context, screens)
