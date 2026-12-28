@@ -1,0 +1,39 @@
+.ages label { margin-bottom: 0.25rem; }
+.row { display: flex; gap: 0.5rem; }
+.row select {
+  flex: 1;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: 0 0.75rem;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 0.6rem;
+  font: inherit;
+}
+.row button { width: auto; padding: 0 1.25rem; }
+
+.areas { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.75rem 0 1rem; }
+.areas a {
+  display: flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: 2rem;
+  background: var(--surface);
+  text-decoration: none;
+}
+.areas a[aria-current="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+
+.idea { overflow-wrap: anywhere; }
+.idea summary { min-height: 2.75rem; cursor: pointer; }
+.idea summary h2 { display: inline; }
+.idea ul { padding-left: 1.25rem; }
+.idea li { margin-bottom: 0.5rem; }
+.about { display: block; }
+.video a { display: inline-block; padding: 0.6rem 0; }

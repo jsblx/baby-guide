@@ -23,7 +23,7 @@ export default function Settings() {
   }
 
   return (
-    <Page title={screen.title}>
+    <Page title={screen.title} cited={[]}>
       <Problem error={save.error} />
       {save.isSuccess && !draft && <p className="card" role="status">Saved.</p>}
       {saved.age && <p className={`card ${styles.age}`}>{saved.age.text}</p>}
