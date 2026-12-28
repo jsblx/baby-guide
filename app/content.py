@@ -1,6 +1,7 @@
 """Sourced content: the file format, and loading it.
 
-Every ``*.json`` file in ``app/content_data/`` is loaded when the app starts.
+Every ``*.json`` file in ``app/content_data/`` is loaded when the app starts, as
+is every one in the data folder's ``content/`` (fetched by ``app.update``).
 Add a new file rather than growing someone else's. A file looks like this; both
 lists are optional::
 
@@ -208,12 +209,13 @@ def _activity(item):
     )
 
 
-def load_content(directory=CONTENT_DIR):
+def load_content(directory=CONTENT_DIR, *more):
     """Read and check every content file. Items come youngest age first."""
     loaded = {"milestones": [], "activities": []}
     builders = {"milestones": _milestone, "activities": _activity}
     seen = {}
-    for path in sorted(Path(directory).glob("*.json")):
+    paths = [path for folder in (directory, *more) for path in sorted(Path(folder).glob("*.json"))]
+    for path in paths:
         where = path.name
         try:
             data = json.loads(path.read_text(encoding="utf-8"))

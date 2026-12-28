@@ -28,7 +28,7 @@ class App:
         self.data_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
         self.database = self.data_dir / "app.db"
         self.screens = screens_package.discover(package)
-        self.content = load_content(content_dir)
+        self.content = load_content(content_dir, self.data_dir / "content")
         features = [(db.CORE_FEATURE, db.CORE_MIGRATIONS)]
         features += [(screen.slug, screen.directory / "migrations") for screen in self.screens]
         db.migrate(self.database, features)
