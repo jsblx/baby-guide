@@ -13,12 +13,11 @@ export function OutsideLink({ url, children }: { url: string; children: string }
 /** Like "example.org/page". */
 export const shortAddress = (url: string) => url.replace(/^https?:\/\/(www\.)?/i, '').replace(/[?#].*$/, '')
 
-/** One source with its name, address and fetched date, and what its terms ask to be said. */
-export function SourceLine({ source }: { source: Source }) {
+/** The day a source was read, and what its terms ask to be said. */
+function Fetched({ source }: { source: Source }) {
   return (
     <>
-      <OutsideLink url={source.url}>{source.name}</OutsideLink> ({shortAddress(source.url)}), fetched{' '}
-      <time dateTime={source.fetched}>{dayText(source.fetched)}</time>
+      , fetched <time dateTime={source.fetched}>{dayText(source.fetched)}</time>
       {source.attribution && (
         <>
           {' · '}
@@ -27,6 +26,25 @@ export function SourceLine({ source }: { source: Source }) {
       )}
       {source.note && ` · ${source.note}`}
     </>
+  )
+}
+
+/** One source with its name, address and fetched date, and what its terms ask to be said. */
+export function SourceLine({ source }: { source: Source }) {
+  return (
+    <>
+      <OutsideLink url={source.url}>{source.name}</OutsideLink> ({shortAddress(source.url)})<Fetched source={source} />
+    </>
+  )
+}
+
+/** Goes with each item from a source. The page lists the same source at its end, with the address. */
+export function ItemSource({ source }: { source: Source }) {
+  return (
+    <p className="muted">
+      Source: <OutsideLink url={source.url}>{source.name}</OutsideLink>
+      <Fetched source={source} />
+    </p>
   )
 }
 
