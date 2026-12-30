@@ -9,7 +9,6 @@ import { createApp } from './app.ts'
 import { contentDir, loadContent } from './content.ts'
 import { CORE_FEATURE, coreMigrations, migrate, openDatabase } from './database.ts'
 import { addExamples } from './examples.ts'
-import { createGate } from './gate.ts'
 import { DEFAULT_PORT, defaultDataDir, HELP, readOptions } from './options.ts'
 import { fetchSources, newStatus, type Sources } from './preview-fetch.ts'
 import { CannotStart } from './preview-settings.ts'
@@ -59,7 +58,7 @@ export async function start(
   env = process.env,
   { buildDir = path.join(root, 'build/client'), sources }: StartOptions = {},
 ): Promise<ServerType> {
-  const { host, port, dataDir, code, apiOnly } = readOptions(args, env)
+  const { host, port, dataDir, preview, apiOnly } = readOptions(args, env)
   // What a name stands for decides whether this is only this computer, not how it is written.
   const { address: hostname } = await lookup(host)
   const isLocal = hostname === '::1' || hostname.startsWith('127.')
@@ -67,13 +66,13 @@ export async function start(
   if (clientDir && !existsSync(path.join(clientDir, 'index.html'))) {
     throw new CannotStart('The app is not built yet. Run "node scripts/start.ts", which installs, builds and starts it.')
   }
-  if (code) forgetPreviewData(dataDir)
+  if (preview) forgetPreviewData(dataDir)
   const isNew = !existsSync(databaseFile(dataDir))
   const { context, screens } = await openData(dataDir, today)
-  if (code) addExamples(context, screens)
+  if (preview) addExamples(context, screens)
 
-  const preview = code ? { gate: createGate(code, port), fetching: newStatus() } : undefined
-  const app = createApp({ ...context, screens, clientDir, anyHost: !isLocal, ...preview })
+  const fetching = preview ? newStatus() : undefined
+  const app = createApp({ ...context, screens, clientDir, anyHost: !isLocal, isPreview: preview, fetching })
   return new Promise((resolve) => {
     const server = serve({ fetch: app.fetch, hostname, port }, (info: AddressInfo) => {
       // The address it really listens on, not the one that was asked for.
@@ -83,10 +82,10 @@ export async function start(
         console.log('Warning: there is no login. Anyone who can reach this address can see and change the data.')
       }
       console.log(`Data is kept in ${dataDir}`)
-      if (!code && isNew && dataDir === defaultDataDir && existsSync(databaseFile(pythonDataDir))) {
+      if (!preview && isNew && dataDir === defaultDataDir && existsSync(databaseFile(pythonDataDir))) {
         console.log(`The Python app has data in ${pythonDataDir}. To use it here, add: --data-dir "${pythonDataDir}"`)
       }
-      if (preview) void fetchSources(context, screens, preview.fetching, sources)
+      if (fetching) void fetchSources(context, screens, fetching, sources)
       resolve(server)
     })
     server.on('error', (error: Error) => {

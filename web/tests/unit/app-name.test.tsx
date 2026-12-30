@@ -55,19 +55,14 @@ test('changing the name changes the settings, the page for an unknown address an
   expect(HELP).toContain('Run Renamed <App>.')
 })
 
-test('changing the name changes the header, the titles and the sign-in form', async () => {
+test('changing the name changes the header and the titles', async () => {
   vi.resetModules()
   vi.doMock('../../shared/config.ts', () => ({ APP_NAME: 'Renamed <App>' }))
-  const [{ Shell }, { titleMeta }, { createGate }, { Hono }] = await Promise.all([
+  const [{ Shell }, { titleMeta }] = await Promise.all([
     import('../../app/components/Shell.tsx'),
     import('../../app/components/Page.tsx'),
-    import('../../server/gate.ts'),
-    import('hono'),
   ])
   render(<MemoryRouter><Shell /></MemoryRouter>)
   expect(screen.getByRole('banner').textContent).toBe('Renamed <App>')
   expect(titleMeta('Now')).toEqual([{ title: 'Now · Renamed <App>' }])
-  const gate = createGate('code', 1)
-  const form = await new Hono().get('/', (c) => gate.form(c)).request('/')
-  expect(await form.text()).toContain('<title>Preview · Renamed &lt;App&gt;</title>')
 })

@@ -14,16 +14,15 @@ import type { ContentAnswer } from '../../../shared/content.ts'
 import { addDays, today } from '../../../shared/dates.ts'
 import type { Ticks } from '../../../shared/milestones.ts'
 import type { ProfileAnswer } from '../../../shared/profile.ts'
-import { freePort, makeBuild, raw, type RawAnswer } from '../real-server.ts'
+import { freePort, makeBuild, raw } from '../real-server.ts'
 import { openApp } from '../test-app.ts'
 import { tempFolder } from '../temp-folder.ts'
 import { fakeWeb, PREVIEW_PAGES, PREVIEW_SITES } from '../update-pages.ts'
-import { FORM, openCase, overHttp, showAt } from './support.tsx'
+import { openCase, overHttp, showAt } from './support.tsx'
 
 // RunTest, which starts the real command, is in ../start-commands.test.tsx.
 
 const web = path.resolve(import.meta.dirname, '../../..')
-const CODE = 'test-code-42'
 const TAILNET = 'my-mac.tail1234.ts.net'
 /** Title and note, as in the Python app. */
 const MEMORIES = [
@@ -109,7 +108,7 @@ describe('StartTest', () => {
     saveProfile(older.context.db, { name: EXAMPLE_NAME, birthDate: addDays(today(), -21), dueDate: null })
     older.context.db.prepare("INSERT INTO memories_entry (title, happened_on, note) VALUES ('Old', ?, '')").run(today())
     older.context.db.close()
-    await started([], { PREVIEW: '1', PREVIEW_CODE: CODE, PORT: String(await freePort()), HOME: home })
+    await started([], { PREVIEW: '1', PORT: String(await freePort()), HOME: home })
     const { context } = await openData(path.join(home, 'preview-data'), today)
     onTestFinished(() => context.db.close())
     const birth = loadProfile(context.db).birthDate!
@@ -120,135 +119,58 @@ describe('StartTest', () => {
   })
 })
 
+// The preview has no sign-in: the tests of the Python app's code form have gone with it.
 describe('GateTest', () => {
   let port: number
   beforeEach(async () => {
-    ;({ port } = await started([], { PREVIEW: '1', PREVIEW_CODE: CODE, PORT: String(await freePort()), HOME: tempFolder() }))
+    ;({ port } = await started([], { PREVIEW: '1', PORT: String(await freePort()), HOME: tempFolder() }))
   })
 
   const ask = (method: string, address: string, headers: Record<string, string> = {}, body?: string) => raw(port, address, { method, headers, body })
-  const post = (fields: Record<string, string>, headers: Record<string, string> = {}) =>
-    ask('POST', '/', { ...FORM, ...headers }, new URLSearchParams(fields).toString())
   const saveName = (name: string, headers: Record<string, string> = {}) =>
     ask('PUT', '/api/profile', { 'Content-Type': 'application/json', ...headers }, JSON.stringify({ name, birthDate: '', dueDate: '' }))
-  /** Signs in, and gives back the whole cookie as it was set. */
-  const signIn = async (headers: Record<string, string> = {}) => {
-    const { status, headers: answer } = await post({ code: CODE }, headers)
-    expect([status, answer.location]).toEqual([303, '/'])
-    return answer['set-cookie']![0]!
-  }
-  /** A page as somebody sees it who has signed in. */
-  const text = async (address: string) => {
-    const Cookie = (await signIn()).split(';')[0]!
-    return (await showAt(overHttp(port, { Cookie }), address)).text
-  }
-  const expectLocked = ({ status, body }: RawAnswer, what: string) => {
-    expect(status, what).toBe(401)
-    expect(body, what).toContain('name="code"')
-    expect(body, what).not.toContain(EXAMPLE_NAME)
-    expect(body, what).not.toContain('bottom-bar"')
-    // Nor the page of the app itself, which is where the bar comes from.
-    expect(body, what).not.toContain('the page')
-  }
+  const text = async (address: string) => (await showAt(overHttp(port), address)).text
 
-  test('test_nothing_is_served_before_the_code', async () => {
-    for (const address of [
-      '/', '/nothing', '/assets/app.css', '/assets/app.js', '/index.html', '/memories/1/edit',
-      '/now', '/milestones', '/memories', '/ideas', '/settings',
-      // Where the data comes from here.
-      '/api/profile', '/api/content', '/api/memories', '/api/milestones/ticks',
-    ]) {
-      expectLocked(await ask('GET', address), address)
-    }
-    const head = await ask('HEAD', '/now')
-    expect([head.status, head.body]).toEqual([401, ''])
-  })
-
-  test('test_nothing_is_changed_before_the_code', async () => {
-    expectLocked(await saveName('X'), 'profile')
-    expectLocked(await ask('DELETE', '/api/memories/1'), 'delete')
+  test('test_the_app_opens_without_a_code', async () => {
+    const page = await ask('GET', '/now')
+    expect(page.status).toBe(200)
+    expect(page.headers).not.toHaveProperty('set-cookie')
     expect(await text('/now')).toContain(EXAMPLE_NAME)
     expect(await text('/memories')).toContain(MEMORIES[0][0])
-  })
-
-  test('test_wrong_codes_are_refused', async () => {
-    const wrong: Record<string, string>[] = [{ code: 'wrong' }, { code: '' }, {}, { code: 'é' }, { code: `${CODE}x` }]
-    for (const fields of wrong) {
-      const answer = await post(fields)
-      expectLocked(answer, JSON.stringify(fields))
-      expect(answer.headers).not.toHaveProperty('set-cookie')
-    }
-    expect((await post({ code: 'wrong' })).body).toContain('not right')
-  })
-
-  test('test_wrong_cookies_are_refused', async () => {
-    for (const value of ['', 'wrong', CODE, '\xe9']) {
-      expectLocked(await ask('GET', '/now', { Cookie: `preview_session_${port}=${value}` }), value)
-    }
-  })
-
-  test('test_the_code_opens_the_app', async () => {
-    const set = await signIn()
-    expect(set).toContain('HttpOnly')
-    expect(set).toContain('SameSite=Lax')
-    expect(set).not.toContain(CODE)
-    const Cookie = `other=a b{; ${set.split(';')[0]}`
-    expect((await ask('GET', '/now', { Cookie })).status).toBe(200)
-    expect((await showAt(overHttp(port, { Cookie }), '/now')).text).toContain(EXAMPLE_NAME)
-    expect((await ask('GET', '/assets/app.css', { Cookie })).status).toBe(200)
-    // A double tap on the form's button.
-    expect((await post({ code: CODE }, { Cookie })).status).toBe(303)
-  })
-
-  test('test_the_cookie_is_https_only_when_the_phone_uses_https', async () => {
-    expect(await signIn()).not.toContain('Secure')
-    expect(await signIn({ Host: TAILNET, 'X-Forwarded-Proto': 'https' })).toContain('; Secure')
+    expect((await ask('GET', '/assets/app.css')).status).toBe(200)
   })
 
   test('test_the_tailscale_address_works_and_other_names_do_not', async () => {
-    const Cookie = (await signIn({ Host: TAILNET, Origin: `https://${TAILNET}` })).split(';')[0]!
     for (const Host of [TAILNET, `${TAILNET}:8443`, '100.101.102.103:9000', '[fd7a:115c:a1e0::1]:9000', 'localhost']) {
-      expect((await ask('GET', '/now', { Host, Cookie })).status, Host).toBe(200)
+      expect((await ask('GET', '/now', { Host })).status, Host).toBe(200)
     }
     for (const Host of ['evil.example', 'ts.net.evil.example', 'evilts.net', '100.1.2.3', '192.168.1.5', '']) {
-      expect((await ask('GET', '/now', { Host, Cookie })).status, Host).toBe(403)
       const { status, body } = await ask('GET', '/now', { Host })
       expect(status, Host).toBe(403)
-      expect(body, 'no page of the app before the code').not.toContain('<')
+      expect(body, Host).not.toContain('<')
     }
   })
 
   test('test_posts_from_other_sites_are_refused', async () => {
-    const Cookie = (await signIn({ Host: TAILNET })).split(';')[0]!
     for (const Origin of ['https://evil.example', 'null', 'https://other.tail1234.ts.net']) {
-      expect((await saveName('Changed', { Cookie, Host: TAILNET, Origin })).status, Origin).toBe(403)
-      expect((await post({ code: CODE }, { Host: TAILNET, Origin })).status, Origin).toBe(403)
+      expect((await saveName('Changed', { Host: TAILNET, Origin })).status, Origin).toBe(403)
     }
     expect(await text('/now')).not.toContain('Changed')
-    expect((await saveName('Changed', { Cookie, Host: TAILNET, Origin: `https://${TAILNET}` })).status).toBe(200)
+    expect((await saveName('Changed', { Host: TAILNET, Origin: `https://${TAILNET}` })).status).toBe(200)
     expect(await text('/now')).toContain('Changed')
-  })
-
-  test('test_a_large_body_is_refused_before_the_code', async () => {
-    expect((await ask('POST', '/', { 'Content-Length': '5000' })).status).toBe(413)
   })
 })
 
 describe('SettingsTest', () => {
-  const GOOD = { PREVIEW: '1', PORT: '8123', HOME: '/some/home', PREVIEW_CODE: CODE }
+  const GOOD = { PREVIEW: '1', PORT: '8123', HOME: '/some/home' }
 
-  test('test_reads_the_environment', async () => {
+  test('test_reads_the_environment', () => {
     const { port, dataDir } = readPreviewSettings(GOOD)
     expect([port, dataDir]).toEqual([8123, '/some/home/preview-data'])
-    // What is written when it starts never has the code.
-    const { said } = await started([], { ...GOOD, PORT: String(await freePort()), HOME: tempFolder() })
-    expect(said()).toContain('is running at')
-    expect(said()).not.toContain(CODE)
   })
 
   test('test_refuses_to_start_without_what_it_needs', async () => {
     const wanted: Record<string, (string | undefined)[]> = {
-      PREVIEW_CODE: [undefined, '', '  '],
       PORT: [undefined, '', '0', 'x', '70000'],
       HOME: [undefined, '', 'relative'],
     }
@@ -270,8 +192,8 @@ describe('SettingsTest', () => {
 
   test('test_without_preview_nothing_changes', async () => {
     for (const extra of [{}, { PREVIEW: '' }, { PREVIEW: '0' }]) {
-      const env = { PORT: '8123', PREVIEW_CODE: CODE, ...extra }
-      expect(readOptions([], env)).toEqual({ host: '127.0.0.1', port: 8020, dataDir: defaultDataDir, code: null, apiOnly: false })
+      const env = { PORT: '8123', ...extra }
+      expect(readOptions([], env)).toEqual({ host: '127.0.0.1', port: 8020, dataDir: defaultDataDir, preview: false, apiOnly: false })
       const args = ['--port', String(await freePort()), '--data-dir', path.join(tempFolder(), 'data')]
       const { address, port, asked } = await started(args, env)
       expect([address, String(port)]).toEqual(['127.0.0.1', args[1]])

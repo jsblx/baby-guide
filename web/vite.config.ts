@@ -5,7 +5,7 @@ import { isPreview } from './server/preview-settings.ts'
 
 export default defineConfig(({ command }) => {
   if (command === 'serve' && isPreview(process.env)) {
-    throw new Error('A preview is never served by Vite, which asks for no code. Run "node scripts/start.ts".')
+    throw new Error('A preview is never served by Vite. Run "node scripts/start.ts".')
   }
   return {
     plugins: [reactRouter()],

@@ -8,7 +8,7 @@ import { EXAMPLE_NAME } from '../../server/examples.ts'
 import { APP_NAME } from '../../shared/config.ts'
 import type { Content } from '../../shared/content.ts'
 import type { ProfileAnswer } from '../../shared/profile.ts'
-import { FORM, overHttp, showAt } from './carried-over/support.tsx'
+import { overHttp, showAt } from './carried-over/support.tsx'
 import { filledIn, project, useFreePorts } from './project.ts'
 import { freePort, raw } from './real-server.ts'
 import { tempFolder } from './temp-folder.ts'
@@ -19,7 +19,6 @@ import { tempFolder } from './temp-folder.ts'
 
 const web = path.resolve(import.meta.dirname, '../..')
 const README = readFileSync(path.join(web, '../README.md'), 'utf8')
-const CODE = 'test-code-42'
 const FETCHING = 'Fetching milestones and ideas from official health sources'
 
 /** The commands under a heading of the README. */
@@ -37,7 +36,7 @@ async function startPreview(more = '', env: Record<string, string> = {}) {
   expect(others).toEqual([])
   const go = path.join(top, 'go')
   const standIn = pathToFileURL(path.join(copy, 'tests/unit/stand-in-sources.ts')).href
-  const filled = filledIn(command!, { '8030': String(port), '/full/path/of/an/empty/folder': home, 'a-code-you-choose': CODE })
+  const filled = filledIn(command!, { '8030': String(port), '/full/path/of/an/empty/folder': home })
   expect(readdirSync(home)).toEqual([])
   const { until, output } = run(filled + more, { NODE_OPTIONS: `--import=${standIn}`, STAND_IN_GO: go, ...env })
   // The address it says is the one it really listens on.
@@ -45,12 +44,11 @@ async function startPreview(more = '', env: Record<string, string> = {}) {
   expect(line).toBe(`${APP_NAME} is running at http://127.0.0.1:${port}`)
   expect(pnpm()).toBe('install --frozen-lockfile --ignore-scripts\n')
 
+  // The app itself, with no sign-in before it.
   const first = await raw(port, '/')
-  expect(first.status).toBe(401)
-  expect(first.body).toContain('Sign-in code')
-  const { status, cookie } = await raw(port, '/', { method: 'POST', headers: FORM, body: `code=${CODE}` })
-  expect(status).toBe(303)
-  const ask = overHttp(port, { Cookie: cookie })
+  expect(first.status).toBe(200)
+  expect(first.body).not.toContain('Sign-in code')
+  const ask = overHttp(port)
   const get = async <T,>(address: string) => (await ask('GET', address)).json() as Promise<T>
   return { home, until, ask, get, output, letGo: () => writeFileSync(go, '') }
 }

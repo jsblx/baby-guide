@@ -20,7 +20,6 @@ import { fakeWeb, PREVIEW_PAGES, PREVIEW_SITES } from './update-pages.ts'
 // a preview. Each test names the one in carried-over/ that holds the same.
 
 const repository = path.resolve(import.meta.dirname, '../../..')
-const CODE = 'test-code-42'
 
 beforeEach(() => void vi.spyOn(console, 'log').mockReturnValue())
 afterEach(() => {
@@ -45,7 +44,6 @@ const normal = async (env: NodeJS.ProcessEnv = {}) =>
 
 // carried-over/shell: test_static_files_stay_inside_their_folder
 test('static files stay inside their folder', async () => {
-  // Without the sign-in code of a preview, behind which every address is refused.
   const { port } = await normal()
   const asset = { status: 200, body: 'the script' }
   expect(await raw(port, '/assets/app.js')).toMatchObject(asset)
@@ -80,9 +78,9 @@ describe('a normal start', () => {
   // carried-over/server: test_listens_on_this_computer_only_by_default
   // carried-over/preview: test_without_preview_nothing_changes
   test.each([{}, { PREVIEW: '' }, { PREVIEW: '0' }])(
-    'listens on this computer only, asks for no code, fetches nothing and adds no made-up data: %j',
+    'listens on this computer only, fetches nothing and adds no made-up data: %j',
     async (extra) => {
-      const { address, port, asked } = await normal({ PORT: '8123', PREVIEW_CODE: CODE, ...extra })
+      const { address, port, asked } = await normal({ PORT: '8123', ...extra })
       expect(address).toBe('127.0.0.1')
       const profile = await raw(port, '/api/profile')
       expect([profile.status, JSON.parse(profile.body)]).toEqual([200, { name: '', birthDate: null, dueDate: null, age: null }])
@@ -94,9 +92,9 @@ describe('a normal start', () => {
   )
 
   test('uses its own port and data folder, also with what a preview needs in the environment', () => {
-    const env = { PORT: '8123', PREVIEW_CODE: CODE, HOME: '/some/home', HOST: '0.0.0.0' }
+    const env = { PORT: '8123', HOME: '/some/home', HOST: '0.0.0.0' }
     expect(readOptions([], env)).toEqual({
-      host: '127.0.0.1', port: DEFAULT_PORT, dataDir: defaultDataDir, code: null, apiOnly: false,
+      host: '127.0.0.1', port: DEFAULT_PORT, dataDir: defaultDataDir, preview: false, apiOnly: false,
     })
   })
 
@@ -155,14 +153,12 @@ test('a preview starts anew in its own folder, on this computer only, and fetche
   older.context.db.exec("INSERT INTO memories_entry (title, happened_on, note) VALUES ('Old', '2026-12-01', '')")
   older.context.db.close()
 
-  const env = { PREVIEW: '1', PREVIEW_CODE: CODE, PORT: String(await freePort()), HOME: home, APP_DATA_DIR: real }
+  const env = { PREVIEW: '1', PORT: String(await freePort()), HOME: home, APP_DATA_DIR: real }
   const { address, port } = await started(env, ['--host', '0.0.0.0', '--data-dir', real])
   expect([address, String(port)]).toEqual(['127.0.0.1', env.PORT])
   expect(existsSync(real)).toBe(false)
 
-  expect((await raw(port, '/api/content')).status).toBe(401)
-  const { cookie } = await raw(port, '/', { method: 'POST', body: `code=${CODE}` })
-  const get = async <T>(what: string) => JSON.parse((await raw(port, `/api/${what}`, { headers: { Cookie: cookie } })).body) as T
+  const get = async <T>(what: string) => JSON.parse((await raw(port, `/api/${what}`)).body) as T
   const { age, birthDate } = await get<ProfileAnswer>('profile')
   expect(age?.months).toBe(6)
   const { entries } = await get<{ entries: { title: string; happenedOn: string }[] }>('memories')

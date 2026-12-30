@@ -32,7 +32,7 @@ export const findDataDir = (typed: string | undefined, env: NodeJS.ProcessEnv) =
 
 export function readOptions(args: string[], env: NodeJS.ProcessEnv) {
   // Wins over every option and APP_DATA_DIR: a preview never opens real data.
-  if (isPreview(env)) return { ...readPreviewSettings(env), host: HOST, apiOnly: false }
+  if (isPreview(env)) return { ...readPreviewSettings(env), host: HOST, preview: true, apiOnly: false }
   const { values } = parseArgs({
     args,
     options: {
@@ -46,10 +46,10 @@ export function readOptions(args: string[], env: NodeJS.ProcessEnv) {
   if (!port) throw new CannotStart('--port must be a port number.')
   // Without an address the server would listen on every one there is.
   if (!values.host.trim()) throw new CannotStart('--host must be an address.')
-  return { host: values.host, port, dataDir: findDataDir(values['data-dir'], env), code: null, apiOnly: values['api-only'] }
+  return { host: values.host, port, dataDir: findDataDir(values['data-dir'], env), preview: false, apiOnly: values['api-only'] }
 }
 
 /** The arguments that give the server these options, wherever it runs. */
-export const toArgs = ({ host, port, dataDir, apiOnly }: Omit<ReturnType<typeof readOptions>, 'code'>) => [
+export const toArgs = ({ host, port, dataDir, apiOnly }: Omit<ReturnType<typeof readOptions>, 'preview'>) => [
   '--host', host, '--port', String(port), '--data-dir', dataDir, ...(apiOnly ? ['--api-only'] : []),
 ]

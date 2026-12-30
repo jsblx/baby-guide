@@ -7,7 +7,6 @@ import { pathToFileURL } from 'node:url'
 import { test as base, expect, type Page } from '@playwright/test'
 
 export const web = path.resolve(import.meta.dirname, '../..')
-export const CODE = 'test-code-42'
 const noSources = pathToFileURL(path.join(import.meta.dirname, 'no-sources.ts')).href
 
 async function freePort(): Promise<number> {
@@ -54,7 +53,7 @@ export const test = base.extend<Fixtures>({
       const home = path.join(folder, 'home')
       mkdirSync(home, { recursive: true })
       const previewEnv = {
-        PATH: env.PATH, HOME: home, TMPDIR: folder, PREVIEW: '1', PREVIEW_CODE: CODE, PORT: String(port),
+        PATH: env.PATH, HOME: home, TMPDIR: folder, PREVIEW: '1', PORT: String(port),
         // A preview fetches by itself, but never from the real sources in a test.
         NODE_OPTIONS: `--import=${noSources}`,
       }

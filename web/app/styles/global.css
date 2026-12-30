@@ -1,4 +1,4 @@
-/* Shared look, also of the preview's sign-in form. Screens add their own rules in a CSS module. */
+/* Shared look. Screens add their own rules in a CSS module. */
 :root {
   color-scheme: light dark;
   --bg: #faf7f2;

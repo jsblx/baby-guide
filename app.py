@@ -1,7 +1,7 @@
 """The phone preview, as the owner's computer starts it: python3 -m app
 
 The app itself is in web/ and runs on Node. This only starts its preview (README.md, "Phone
-preview"), which needs PORT, HOME and PREVIEW_CODE, shows made-up data and listens on 127.0.0.1.
+preview"), which needs PORT and HOME, shows made-up data and listens on 127.0.0.1.
 """
 import os
 import sys

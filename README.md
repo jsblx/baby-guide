@@ -36,9 +36,10 @@ only and uses the same data as the normal start.
 
 ## Phone preview
 
-    PREVIEW=1 PORT=8030 HOME="/full/path/of/an/empty/folder" PREVIEW_CODE="a-code-you-choose" node web/scripts/start.ts
+    PREVIEW=1 PORT=8030 HOME="/full/path/of/an/empty/folder" node web/scripts/start.ts
 
-Open http://127.0.0.1:8030 and type the code. At every start the preview fetches
+Open http://127.0.0.1:8030. The app opens at once: there is no login and no
+code to type, as the preview holds made-up data only. At every start the preview fetches
 the official health sources by itself and shows a made-up baby about six months
 old.
 
@@ -46,14 +47,13 @@ old.
 |---|---|
 | `PORT` | The port to listen on, on 127.0.0.1 only. |
 | `HOME` | An empty folder. The database goes in `preview-data/` under it. |
-| `PREVIEW_CODE` | The code to type before anything is shown. Without it the preview does not start. |
 
 The command installs and builds first. The preview never opens your own data, and
 options such as `--host` and `--data-dir` are ignored.
 
 Open it on localhost or through a Tailscale address (a `*.ts.net` name or a
 Tailscale IP address) that forwards to the port and passes the Host on. Every
-other Host is refused. A restart asks for the code again.
+other Host is refused.
 
 Every start makes the database anew, with made-up memories and ticks dated to
 match the baby. Whatever was entered or changed in the preview before is gone.

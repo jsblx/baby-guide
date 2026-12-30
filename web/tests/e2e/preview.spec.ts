@@ -6,36 +6,33 @@ import { saveProfile } from '../../server/profile.ts'
 import { openData } from '../../server/start.ts'
 import { addDays, today } from '../../shared/dates.ts'
 import type { ProfileAnswer } from '../../shared/profile.ts'
-import { CODE, complaints, expect, expectGoodLayout, test, web } from './running-app.ts'
+import { complaints, expect, expectGoodLayout, test, web } from './running-app.ts'
 
 const FETCHING = 'Fetching milestones and ideas from official health sources'
 
-async function signIn(page: Page, origin: string) {
-  // Opened by a link in a message, say.
-  const answer = await page.goto(`${origin}/settings`)
-  expect(answer?.status()).toBe(401)
-  await expect(page.getByRole('navigation')).toHaveCount(0)
-  await expectGoodLayout(page)
-  await page.getByLabel('Sign-in code').fill(CODE)
-  await page.getByRole('button', { name: 'Open the preview' }).tap()
+/** The app itself is there at once: no sign-in or code comes first. */
+async function open(page: Page, origin: string) {
+  const answer = await page.goto(origin)
+  expect(answer?.status()).toBe(200)
+  await expect(page.getByLabel('Sign-in code')).toHaveCount(0)
+  await expect(page.getByRole('navigation')).not.toHaveCount(0)
   await expect(page.getByRole('heading', { name: EXAMPLE_NAME })).toBeVisible()
   await expect(page.getByText(/^6 months, \d+ days old$/)).toBeVisible()
 }
 
-test('the preview asks for its code, and never opens real data or the network', async ({ page, start, folder }) => {
+test('the preview opens straight into the app, and never opens real data or the network', async ({ page, start, folder }) => {
   const real = path.join(folder, 'real')
   const { origin, port, output } = await start({
     preview: true,
     args: ['--port', '1', '--data-dir', real, '--api-only'],
   })
-  await signIn(page, origin)
+  await open(page, origin)
   const found = complaints(page)
   await page.reload()
   await expect(page.getByRole('heading', { name: EXAMPLE_NAME })).toBeVisible()
   expect(found).toEqual([])
 
   expect(output()).toContain(`is running at http://127.0.0.1:${port}\n`)
-  expect(output()).not.toContain(CODE)
   // It answers while the sources are still being asked, and says so.
   for (const screen of ['now', 'milestones', 'ideas']) {
     await page.goto(`${origin}/${screen}`)
@@ -47,7 +44,7 @@ test('the preview asks for its code, and never opens real data or the network', 
 
 test('milestones and ideas appear by themselves, and a source that failed is named', async ({ page, start }, info) => {
   const { origin } = await start({ preview: true, script: path.join(import.meta.dirname, 'preview-with-stand-ins.ts') })
-  await signIn(page, origin)
+  await open(page, origin)
   const found = complaints(page)
   const status = page.getByRole('status')
   await expect(status).toContainText(FETCHING)
@@ -72,17 +69,8 @@ test('every start has a made-up baby of six months, also over an older preview',
   older.context.db.close()
 
   const { origin } = await start({ preview: true })
-  const signedIn = await fetch(origin, { method: 'POST', body: new URLSearchParams({ code: CODE }), redirect: 'manual' })
-  const answer = await fetch(`${origin}/api/profile`, { headers: { Cookie: signedIn.headers.get('Set-Cookie')!.split(';')[0]! } })
+  const answer = await fetch(`${origin}/api/profile`)
   expect(((await answer.json()) as ProfileAnswer).age?.months).toBe(6)
-})
-
-test('a page that is open during a restart comes back to the form', async ({ page, start }) => {
-  const { origin } = await start({ preview: true })
-  await signIn(page, origin)
-  await page.context().clearCookies()
-  await page.getByRole('link', { name: 'Edit profile' }).tap()
-  await expect(page.getByLabel('Sign-in code')).toBeVisible()
 })
 
 test('one command installs, builds and starts the preview in a fresh copy with an empty home', async ({ page, start, folder }) => {
@@ -91,5 +79,5 @@ test('one command installs, builds and starts the preview in a fresh copy with a
   const left = ['node_modules', 'build', 'data', '.react-router', 'test-results', 'playwright-report']
   cpSync(web, copy, { recursive: true, filter: (file) => !left.includes(path.relative(web, file)) && path.basename(file) !== 'node_modules' })
   const { origin } = await start({ preview: true, script: path.join(copy, 'scripts/start.ts') })
-  await signIn(page, origin)
+  await open(page, origin)
 })

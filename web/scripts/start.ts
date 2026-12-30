@@ -16,9 +16,9 @@ const root = path.resolve(import.meta.dirname, '..')
 const { packageManager } = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8')) as { packageManager: string }
 const wanted = packageManager.replace('pnpm@', '')
 
-// What is installed and built gets neither the code nor the settings of the app.
-const { PREVIEW, PREVIEW_CODE, PORT, NODE_ENV, APP_DATA_DIR, ...rest } = process.env
-void [PREVIEW, PREVIEW_CODE, PORT, NODE_ENV, APP_DATA_DIR]
+// What is installed and built gets none of the settings of the app.
+const { PREVIEW, PORT, NODE_ENV, APP_DATA_DIR, ...rest } = process.env
+void [PREVIEW, PORT, NODE_ENV, APP_DATA_DIR]
 // CI: pnpm then never stops to ask.
 const env = { ...rest, CI: 'true' }
 

@@ -15,8 +15,6 @@ export async function api<T>(method: 'GET' | 'POST' | 'PUT' | 'DELETE', path: st
   } catch {
     throw new Error(NO_ANSWER)
   }
-  // The preview was started again and wants its code: the page then becomes the form that asks for it.
-  if (response.status === 401) window.location.reload()
   if (response.status === 204) return undefined as T
   const answer = (await response.json().catch(() => null)) as T | { error?: string } | null
   if (!response.ok) throw new Error((answer as { error?: string } | null)?.error ?? NO_ANSWER)
