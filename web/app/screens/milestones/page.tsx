@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { Link, useLocation } from 'react-router'
-import { AREAS, type ContentAnswer, type Milestone } from '../../../shared/content.ts'
+import { AREAS, includesAge, type ContentAnswer, type Milestone, type Note } from '../../../shared/content.ts'
 import { dayText } from '../../../shared/dates.ts'
 import { ageState, milestoneAnchor, type AgeState, type GoneTick, type Ticks } from '../../../shared/milestones.ts'
 import { ageText, LAST_MONTH, uncovered } from '../../components/ages.ts'
@@ -29,11 +29,14 @@ export default function Milestones() {
     const failed = [profile, content, ticks].find(({ data, error }) => !data && error)
     return <Page title={screen.title}><Problem error={failed?.error ?? null} /></Page>
   }
-  const { milestones, notes } = content.data
+  const { milestones } = content.data
+  const months = profile.data.age?.months ?? null
+  // Like the Now screen: with an age, only the notes for it.
+  const notes = months === null ? content.data.notes : content.data.notes.filter(({ age }) => includesAge(age, months))
   const gone = ticks.data.gone.flatMap(({ source }) => source ?? [])
   return (
     <Page title={screen.title} cited={[...[...milestones, ...notes].map(({ source }) => source), ...gone]} fetching={content.data.fetching}>
-      <Checklist content={content.data} ticks={ticks.data} months={profile.data.age?.months ?? null} />
+      <Checklist content={content.data} notes={notes} ticks={ticks.data} months={months} />
     </Page>
   )
 }
@@ -62,8 +65,8 @@ function groupByAge(items: Milestone[]): Milestone[][] {
   return groups
 }
 
-function Checklist({ content, ticks, months }: { content: ContentAnswer; ticks: Ticks; months: number | null }) {
-  const { milestones, notes, links } = content
+function Checklist({ content, notes, ticks, months }: { content: ContentAnswer; notes: Note[]; ticks: Ticks; months: number | null }) {
+  const { milestones, links } = content
   const tickedOn = new Map(ticks.listed.map((tick) => [tick.id, tick.tickedOn]))
   const groups = groupByAge(milestones).map((items) => ({ items, state: ageState(items[0]!.age, months) }))
   // Where "#now" lands: this age, or else the next one listed.
@@ -71,8 +74,8 @@ function Checklist({ content, ticks, months }: { content: ContentAnswer; ticks: 
   return (
     <>
       <p className="muted">
-        The wording is copied from the sources named. A list is shown from the age listed before it up to the age its
-        source names.
+        The wording comes from the sources named; a source's note says where it was reworded. A list is shown from the
+        age listed before it up to the age its source names.
       </p>
       {months === null && (
         <p className="card">

@@ -141,6 +141,24 @@ test('each milestone shows its source and fetch date, and the page lists them al
   expect(text()).toContain('Other sources, as links only')
 })
 
+test('with an age only the notes for that age are shown and cited, without one all of them', async () => {
+  const { ask, born, saveProfile } = await openWith({
+    milestones: ITEMS,
+    notes: [note('inside', 4, 6, 'Fits the age'), note('outside', 12, 18, 'For later')],
+  })
+  await born(5)
+  const { text } = await showPage(Milestones, ask)
+  expect(text()).toContain('Fits the age')
+  expect(text()).toContain('Publisher inside (example.org/inside)')
+  expect(text()).not.toContain('For later')
+  expect(text()).not.toContain('Publisher outside')
+  await saveProfile({ name: '', birthDate: null, dueDate: null })
+  const all = await showPage(Milestones, ask)
+  expect(all.text()).toContain('Fits the age')
+  expect(all.text()).toContain('For later')
+  expect(all.text()).toContain('Publisher outside (example.org/outside)')
+})
+
 test('any id can be ticked and linked to, and text is never markup', async () => {
   const odd = 'a b/"<é>&~%20'
   const { ask } = await openWith({
